@@ -9,4 +9,4 @@ No `deck` command? `python -m deck` from a deck checkout (C:\deck, or ../deck). 
 ## Skill library (Max, 2026-12-08)
 "skill library" or "/skill library" means `skill-library/` in the brain repo (max0wellseltzer-wow/brain): 4,736 skills, none installed.
 Find one: `python3 <brain>/skill-library/librarian/find.py WORDS` (`--name NAME` for an exact name), then read and follow the SKILL.md path it prints. Never read the folder whole.
-`<brain>`: cloud `/home/user/brain` (not there: attach the brain repo); PC `C:\brain` (UNVERIFIED).
+`<brain>`: cloud `/home/user/brain` (not there: attach the brain repo); PC `C:\brain` (found there 2026-12-08).
