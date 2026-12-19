@@ -102,3 +102,5 @@ Install skill-maestro and all five work.
 MIT; see `LICENSE`. 2026 max0wellseltzer-wow
 
 Built by `pack_build.py` from the maintainer's library; every text file was scrubbed of the maintainer's machine and checked before it was written.
+
+- `VAULT.md`: added by obsidian.base; that piece's docstring in GithubMaster says what it is.

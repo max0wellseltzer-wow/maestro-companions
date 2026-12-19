@@ -1,0 +1,9 @@
+# type = folder. the owner adds a type; sessions cannot edit this file.
+working = memory/working
+events = memory/events
+facts = memory/facts
+procedures = memory/procedures
+decisions = memory/decisions
+failures = memory/failures
+glossary = memory/glossary
+drafts = memory/drafts

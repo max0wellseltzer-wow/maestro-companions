@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "graphify": {
+      "command": "python",
+      "args": [
+        "-B",
+        "${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/graph_serve.py"
+      ]
+    }
+  }
+}
