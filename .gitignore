@@ -1,3 +1,12 @@
 # machine-local files that must never ship in the package
 **/__pycache__/
 **/state/
+
+# added by graphify.base: the graph is rebuilt, never committed
+graphify-out/
+
+# added by budget.fresh: the sessions already told, this clone's own
+.claude/fresh-start.said
+
+# added by a preset: its limits are this clone's own, put back by readyGHM
+.claude/settings.local.json

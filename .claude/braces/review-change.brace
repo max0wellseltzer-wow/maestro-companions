@@ -1,0 +1,5 @@
+#BRACE 1
+@when review diff pr audit critique approve code changes
+@do read the whole diff once > say in one line what it is for > for each changed file ask: can this be wrong, and which input shows it? > run the cheapest check that could prove a finding > report only what was checked
+@check every finding has file:line and what was run? guesses marked as guesses? nothing praised to fill space?
+@stop when each changed file has a verdict. worst finding first

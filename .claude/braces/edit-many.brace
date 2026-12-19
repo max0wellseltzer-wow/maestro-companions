@@ -1,0 +1,5 @@
+#BRACE 1
+@when rename replace update across files refactor everywhere occurrences
+@do one Grep -n with every pattern > one message with all the edits > run the tests once > fix only what failed, never re-read a region already seen
+@check grep the old name again: 0 hits left? test output pasted?
+@stop when the old name greps to nothing and the tests pass

@@ -1,0 +1,5 @@
+#BRACE 1
+@when bug error fail broken crash fix traceback wrong
+@do reproduce once > read the failing line + 20 around > one hypothesis > smallest fix > rerun same command
+@check fix touches only the cause? test output pasted, not described?
+@stop when the same command passes. report failure output in full if it does not

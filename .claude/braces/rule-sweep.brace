@@ -1,0 +1,5 @@
+#BRACE 1
+@when rule changes changed now instead earlier previous reaches back retroactive
+@do update the rule where it is written down > grep every earlier part for the old form, one batch > fix each > rerun every earlier check > then the new part
+@check no earlier part still holds the old form? the grep ran after the fixes?
+@stop when the old form greps to nothing in the parts the rule covers
