@@ -1,3 +1,15 @@
 # machine-local files that must never ship in the package
 **/__pycache__/
 **/state/
+
+# added by graphify.base: the graph is rebuilt, never committed
+graphify-out/
+
+# added by obsidian.base: per-machine layout and plugin code stay local
+.obsidian/workspace*.json
+.obsidian/plugins/
+.obsidian/cache
+.trash/
+
+# added by budget.fresh: the sessions already told, this clone's own
+.claude/fresh-start.said

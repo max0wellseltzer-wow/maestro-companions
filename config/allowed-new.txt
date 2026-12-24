@@ -1,0 +1,12 @@
+# added by graphify.base
+.mcp.json
+.graphifyignore
+.gitattributes
+
+# added by memory.base
+memory/*
+config/memory-types.txt
+
+# added by obsidian.base
+.obsidian/*
+VAULT.md

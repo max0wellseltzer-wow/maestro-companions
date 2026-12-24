@@ -1,0 +1,293 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"/home/user/GithubMaster/loadout/readyGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/graph_map.py\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory.py\" --start",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/vault_about.py\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/obsidian_inbox.py\" --hook",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/goal_line.py\" --start",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/shutdown_stub.py\" --start",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"/home/user/GithubMaster/loadout/doctorGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 1800
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory.py\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
+            "timeout": 1800
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/obsidian_inbox.py\" --hook",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "F=\"$CLAUDE_PROJECT_DIR/.claude/hooks/fresh_start.py\"; [ -f \"$F\" ] && python -S -B \"$F\" || true",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
+            "timeout": 1800
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/goal_line.py\" --prompt",
+            "timeout": 90
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
+            "timeout": 90
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/goal_line.py\" --compact",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/shutdown_stub.py\" --end",
+            "timeout": 1800
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/shutdown_stub.py\" --end",
+            "timeout": 1800
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(~/.ssh/**)",
+      "Bash(git push --force*)",
+      "PowerShell(git push --force*)",
+      "Bash(git -C * push --force*)",
+      "PowerShell(git -C * push --force*)",
+      "Bash(git push -f*)",
+      "PowerShell(git push -f*)",
+      "Bash(git -C * push -f*)",
+      "PowerShell(git -C * push -f*)",
+      "Bash(git push * --force*)",
+      "PowerShell(git push * --force*)",
+      "Bash(git -C * push * --force*)",
+      "PowerShell(git -C * push * --force*)",
+      "Bash(git push * -f*)",
+      "PowerShell(git push * -f*)",
+      "Bash(git -C * push * -f*)",
+      "PowerShell(git -C * push * -f*)",
+      "Bash(git push --delete*)",
+      "PowerShell(git push --delete*)",
+      "Bash(git -C * push --delete*)",
+      "PowerShell(git -C * push --delete*)",
+      "Bash(git push * --delete*)",
+      "PowerShell(git push * --delete*)",
+      "Bash(git -C * push * --delete*)",
+      "PowerShell(git -C * push * --delete*)",
+      "Bash(git push --mirror*)",
+      "PowerShell(git push --mirror*)",
+      "Bash(git -C * push --mirror*)",
+      "PowerShell(git -C * push --mirror*)",
+      "Bash(git reset --hard*)",
+      "PowerShell(git reset --hard*)",
+      "Bash(git -C * reset --hard*)",
+      "PowerShell(git -C * reset --hard*)",
+      "Bash(git clean -f*)",
+      "PowerShell(git clean -f*)",
+      "Bash(git -C * clean -f*)",
+      "PowerShell(git -C * clean -f*)",
+      "Bash(git checkout -- .*)",
+      "PowerShell(git checkout -- .*)",
+      "Bash(git -C * checkout -- .*)",
+      "PowerShell(git -C * checkout -- .*)",
+      "Bash(git restore .*)",
+      "PowerShell(git restore .*)",
+      "Bash(git -C * restore .*)",
+      "PowerShell(git -C * restore .*)",
+      "Bash(git stash drop*)",
+      "PowerShell(git stash drop*)",
+      "Bash(git -C * stash drop*)",
+      "PowerShell(git -C * stash drop*)",
+      "Bash(git stash clear*)",
+      "PowerShell(git stash clear*)",
+      "Bash(git -C * stash clear*)",
+      "PowerShell(git -C * stash clear*)",
+      "Bash(git filter-branch*)",
+      "PowerShell(git filter-branch*)",
+      "Bash(git -C * filter-branch*)",
+      "PowerShell(git -C * filter-branch*)",
+      "Bash(git filter-repo*)",
+      "PowerShell(git filter-repo*)",
+      "Bash(git -C * filter-repo*)",
+      "PowerShell(git -C * filter-repo*)",
+      "Bash(gh repo delete*)",
+      "PowerShell(gh repo delete*)",
+      "Bash(rm -rf*)",
+      "PowerShell(rm -rf*)",
+      "Bash(rmdir /s*)",
+      "PowerShell(rmdir /s*)",
+      "Bash(del /f*)",
+      "PowerShell(del /f*)",
+      "Bash(git add -A*)",
+      "PowerShell(git add -A*)",
+      "Bash(git -C * add -A*)",
+      "PowerShell(git -C * add -A*)",
+      "Bash(git add --all*)",
+      "PowerShell(git add --all*)",
+      "Bash(git -C * add --all*)",
+      "PowerShell(git -C * add --all*)",
+      "Edit(data/records/**)",
+      "Write(data/records/**)",
+      "Edit(.mcp.json)",
+      "Write(.mcp.json)",
+      "Edit(config/memory-types.txt)",
+      "Write(config/memory-types.txt)"
+    ],
+    "ask": [
+      "Bash(git commit*)",
+      "PowerShell(git commit*)",
+      "Bash(git -C * commit*)",
+      "PowerShell(git -C * commit*)",
+      "Bash(git push*)",
+      "PowerShell(git push*)",
+      "Bash(git -C * push*)",
+      "PowerShell(git -C * push*)",
+      "Bash(claude plugin*)",
+      "PowerShell(claude plugin*)"
+    ]
+  },
+  "enabledPlugins": {
+    "vercel@claude-plugins-official": false,
+    "expo@claude-plugins-official": false,
+    "frontend-design@claude-plugins-official": false
+  },
+  "env": {}
+}
