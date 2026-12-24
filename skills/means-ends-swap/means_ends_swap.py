@@ -62,7 +62,7 @@ def _selftest() -> bool:
     ok = {}
     v = apply(PROBES["plan"])
     ok["probe: the 6-step plan names no shared artifact (0 links, 5 unforced)"] = v["stats"]["links"] == 0 and v["stats"]["unforced"] == 5
-    ok["probe: 'tell the user the result' is the goal that feeds nothing"] = v["findings"][0]["goal"] == "tell the user the result"
+    ok["probe: 'tell User the result' is the goal that feeds nothing"] = v["findings"][0]["goal"] == "tell User the result"
     plan = ["fetch the prices", "clean the prices", "fit a model on the clean prices", "write the model report", "buy lunch"]
     p = apply(plan)
     ok["planted: 4 links fetch->clean->fit->report; the report is the one dead end before lunch"] = (

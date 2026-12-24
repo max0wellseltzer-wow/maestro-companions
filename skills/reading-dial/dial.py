@@ -26,10 +26,13 @@ sys.dont_write_bytecode = True
 _SK = Path(__file__).resolve().parents[1]
 for _d in ("read-as-code", "read-as-spec", "read-as-brief", "read-as-human"):
     sys.path.insert(0, str(_SK / _d))
-from read_brief import brief_read  # noqa: E402
-from read_code import code_read  # noqa: E402
-from read_human import human_read  # noqa: E402
-from read_spec import spec_read  # noqa: E402
+try:
+    from read_brief import brief_read  # noqa: E402
+    from read_code import code_read  # noqa: E402
+    from read_human import human_read  # noqa: E402
+    from read_spec import spec_read  # noqa: E402
+except ModuleNotFoundError as gone:
+    sys.exit(f"dial needs the read-as-code, read-as-spec, read-as-brief and read-as-human skills in the same skills folder ({gone})")
 
 MODES = ["code", "spec", "brief", "human"]
 READERS = {"code": code_read, "spec": spec_read, "brief": brief_read, "human": human_read}

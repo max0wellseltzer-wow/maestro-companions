@@ -182,7 +182,7 @@ def _selftest() -> bool:
         with open(ledger, "w", encoding="utf-8") as fh:
             fh.write(json.dumps({"lens": "lens-a", "machine_ratified": True}) + "\n")
             fh.write(json.dumps({"lens": "lens-b", "machine_ratified": False}) + "\n")
-        ok["the user sign-off is recorded only on machine-ratified lenses"] = max_signoff(["lens-a", "lens-b"], ledger) == ["lens-a"]
+        ok["User sign-off is recorded only on machine-ratified lenses"] = max_signoff(["lens-a", "lens-b"], ledger) == ["lens-a"]
         ok["probe views carry the lens kinds it reads (text only)"] = sorted(views) == ["text"]
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -193,7 +193,7 @@ def main(argv) -> int:
     if not argv or argv[0] == "--selftest":
         return 0 if _selftest() else 1
     if argv[0] == "--max":
-        print("the user sign-off recorded:", ", ".join(max_signoff(argv[1].split(","))) or "none (not machine-ratified)")
+        print("User sign-off recorded:", ", ".join(max_signoff(argv[1].split(","))) or "none (not machine-ratified)")
         return 0
     if argv[0] not in ("--all", "--only"):
         print(__doc__)

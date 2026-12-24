@@ -163,7 +163,7 @@ def _selftest() -> bool:
                 ("hurst", "Classify a time series as trending, mean-reverting or a random walk via the Hurst exponent."),
                 ("token-bucket", "Throttle alerts with a token bucket and cooldown to rate-limit noisy alerts."),
                 ("convex-hull", "Compute the minimal convex boundary of 2-D points."),
-                ("drawdown-stats", "the user drawdown, recovery time and ulcer index of an equity curve.")]:
+                ("drawdown-stats", "Maximum drawdown, recovery time and ulcer index of an equity curve.")]:
             (lib / name).mkdir(parents=True)
             (lib / name / "SKILL.md").write_text(f"---\nname: {name}\ndescription: {desc}\n---\n", encoding="utf-8")
         before = sorted(str(p) for p in lib.rglob("*"))

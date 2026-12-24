@@ -56,6 +56,17 @@ def _is_number(s: str) -> bool:
         return False
 
 
+def as_path(x):
+    """x as a Path when it can name a file or folder that exists, else None. Text under 400 chars with no newline
+    can still be no legal path: Linux refuses a name part over 255 bytes with OSError, Windows only past 260."""
+    if not isinstance(x, (str, Path)) or len(str(x)) >= 400 or "\n" in str(x):
+        return None
+    try:
+        return Path(str(x)) if Path(str(x)).exists() else None
+    except OSError:
+        return None
+
+
 def load_subject(arg, kind: str | None = None):
     """Return (kind, value). arg is a path or literal text. kind forces the reading.
 
@@ -69,7 +80,7 @@ def load_subject(arg, kind: str | None = None):
         if arg and all(isinstance(x, dict) for x in arg):
             return (kind or "items"), list(arg)
         return "plan", [str(x) for x in arg]
-    p = Path(str(arg)) if isinstance(arg, (str, Path)) and len(str(arg)) < 400 and "\n" not in str(arg) else None
+    p = as_path(arg)
     suffix = ""
     if p is not None and p.is_file():
         text = p.read_text(encoding="utf-8", errors="replace")
@@ -282,13 +293,13 @@ def render(v: dict, limit: int = 25) -> str:
 # ---------------------------------------------------------------- probe corpus (shared by selftests + distinctness)
 PROBES = {
     "text": ("We will obviously launch the new screener next week because the backtest Sharpe was 3.4 and it never lost. "
-             "the user wants it fast. The data came from TradingView, which revises recent bars. "
+             "User wants it fast. The data came from TradingView, which revises recent bars. "
              "Costs are small, maybe 5 bps. If the nightly job fails again, we stop. "
              "Somehow the old version was better, etc. They say the crowd is always wrong!"),
     "series": [100.0, 101.2, 100.8, 102.5, 103.1, 102.9, 104.6, 105.0, 98.2, 97.5, 99.1, 100.4,
                101.9, 103.3, 102.7, 104.8, 106.1, 105.5, 107.2, 108.0, 107.1, 109.4, 110.2, 109.8],
     "plan": ["download the stock bars", "rebuild the cache", "run the screener", "score the forward record",
-             "land the change on main", "tell the user the result"],
+             "land the change on main", "tell User the result"],
     "items": [{"name": "trend", "sharpe": 1.1, "turnover": 0.2, "drawdown": 0.18},
               {"name": "reversion", "sharpe": 0.4, "turnover": 3.1, "drawdown": 0.25},
               {"name": "carry", "sharpe": 0.8, "turnover": 0.5, "drawdown": 0.30},

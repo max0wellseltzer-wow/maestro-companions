@@ -151,7 +151,7 @@ def decide(event: dict, ledgers: list, state_dir: Path, max_blocks: int = 3) -> 
     except OSError:
         pass
     lines = [f"{len(open_)} ask(s) NOT DONE with no named blocker (finish-everything). Keep working, or write the "
-             f"blocker (pen, check running, the user's decision) into the ledger:"]
+             f"blocker (pen, check running, User's decision) into the ledger:"]
     lines += [f"  {i}. {a}" for i, a in enumerate(open_, 1)]
     if blocked:
         lines.append(f"({len(blocked)} more are blocked and may wait: " + "; ".join(f"{a} [{b}]" for a, b in blocked) + ")")
@@ -165,7 +165,7 @@ def _selftest() -> bool:
         md = t / "SESSION_LEDGER_x.md"
         md.write_text("# ledger\n\n| # | ask | status | blocker |\n|---|---|---|---|\n"
                       "| 1 | land W3 | DONE root 7005b5b | |\n| 2 | write E77 | NOT DONE | |\n"
-                      "| 3 | delete branches | OPEN | the user's decision (D153) |\n| 4 | rerun check | waiting on check running | |\n",
+                      "| 3 | delete branches | OPEN | User's decision (D153) |\n| 4 | rerun check | waiting on check running | |\n",
                       encoding="utf-8")
         o, b, _ = open_asks([str(md)])
         ok["markdown: only the unblocked NOT DONE row is open"] = o == ["write E77"]
@@ -178,7 +178,7 @@ def _selftest() -> bool:
         js2 = t / "asks2.json"
         js2.write_text(json.dumps({"asks": ["Sync it to the repo.", "Tell me why?"],
                                    "ledger": {"sync it to the repo": "pushed e94a307"},
-                                   "blockers": {"TELL ME WHY": "the user's answer"}}), encoding="utf-8")
+                                   "blockers": {"TELL ME WHY": "User's answer"}}), encoding="utf-8")
         o, b, _ = open_asks([str(js2)])
         ok["json: keys without the trailing period or in other case still meet their asks (survey 2026-10-24)"] = (
             o == [] and [x[0] for x in b] == ["Tell me why?"])

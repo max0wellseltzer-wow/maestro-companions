@@ -33,7 +33,7 @@ CHECK = {
                 "benchmark": r"benchmark|buy[- ]and[- ]hold|baseline|versus|\bvs\b", "sizing": r"size|sizing|leverage|position|kelly",
                 "regime/period": r"regime|period|\b(19|20)\d\d\b|bull|bear", "multiple testing": r"tried|variants|selection|deflated|pbo|multiple",
                 "paper vs live": r"paper|live|real money"},
-    "plan": {"owner": r"\bowner|\bwho\b|assigned|\b(i|max|we) will", "deadline": r"deadline|\bby (monday|tuesday|wednesday|thursday|friday|\d)|tomorrow|next week|\bdate",
+    "plan": {"owner": r"\bowner|\bwho\b|assigned|\b(i|max|user|we) will", "deadline": r"deadline|\bby (monday|tuesday|wednesday|thursday|friday|\d)|tomorrow|next week|\bdate",
              "success measure": r"metric|success|measure|target|kpi|score|pass", "rollback": r"rollback|revert|undo|fallback|\bstop\b",
              "budget": r"cost|budget|hours|minutes|time box", "dependencies": r"depends|requires|blocked|needs|after\b",
              "verification": r"test|check|verify|selftest|review", "done-definition": r"\bdone\b|finished|complete|landed"},
@@ -74,7 +74,7 @@ def _selftest() -> bool:
     ok["probe: the screener note reads as a trading claim"] = v["stats"]["domain"] == "trading"
     ok["probe: out-of-sample, drawdown and benchmark are unsaid"] = {"out-of-sample", "drawdown", "benchmark"} <= set(v["stats"]["absent"])
     ok["probe: costs (5 bps) and data source are covered"] = not {"costs", "data source"} & set(v["stats"]["absent"])
-    p = apply("Step 1: the user will rebuild the cache by Friday. Then we check that the tests pass.")
+    p = apply("Step 1: User will rebuild the cache by Friday. Then we check that the tests pass.")
     ok["planted plan: rollback and budget are unsaid, owner and deadline covered"] = (
         p["stats"]["domain"] == "plan" and {"rollback", "budget"} <= set(p["stats"]["absent"])
         and not {"owner", "deadline"} & set(p["stats"]["absent"]))

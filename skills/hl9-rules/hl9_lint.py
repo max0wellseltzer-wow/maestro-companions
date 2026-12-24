@@ -44,7 +44,7 @@ NAMES = {1: "reading block", 2: "hedge lint", 3: "prose <= code", 4: "closed sta
 ELSEWHERE = {3: "code-cage / git diff --stat", 5: "plant-the-bug, plant-ledger", 6: "self-attacking-referee",
              7: "command-tour, test-expectation-oracle", 9: "pre-register", 10: "deflated-sharpe, pbo-overfit",
              12: "speed-proof, fast-path-proof", 13: "built-not-wired"}
-HEDGE = re.compile(r"\b(later|next step|could|would|should|optional|parked|first pass|if the user wants|when budget allows)\b",
+HEDGE = re.compile(r"\b(later|next step|could|would|should|optional|parked|first pass|if User wants|when budget allows)\b",
                    re.I)
 ARTEFACT = re.compile(r"[\w./\\-]+\.(?:py|md|json|jsonl|toml|txt|csv|ps1|bat|sh)\b|\b[0-9a-f]{7,40}\b|"
                       r"\b[DEKOU]\d{1,4}\b|\btest_\w+|BURNED", re.I)

@@ -259,7 +259,7 @@ def _selftest() -> bool:
         (tmp / "sub").mkdir()
         (tmp / "sub" / "b.jsonl").write_text("\n".join(b) + "\n", encoding="utf-8")
         ps = list(iter_prompts([tmp]))
-        checks["only real the user prompts survive (reminder/command/peer/skill/continued/sidechain/tool_result dropped)"] = (
+        checks["only real User prompts survive (reminder/command/peer/skill/continued/sidechain/tool_result dropped)"] = (
             sorted(p["text"][:9] for p in ps) == ["let the p", "reproduct", "try a mut"])
         checks["planted bad input (broken JSON, non-dict record, missing path) is skipped, not fatal"] = (
             len(list(iter_prompts([tmp / "nope.jsonl"]))) == 0 and len(ps) == 3)
@@ -289,7 +289,7 @@ def _selftest() -> bool:
             encoding="utf-8")
         mm = {m["phrase"]: m for m in memes([mt])}
         pen = mm.get("the pen", {})
-        checks["memes: Claude coins 'the pen', the user adopts it (first adoption + count), sidechain ignored"] = (
+        checks["memes: Claude coins 'the pen', User adopts it (first adoption + count), sidechain ignored"] = (
             pen.get("coined_by") == "claude" and pen.get("coined_ts", "").startswith("2026-10-08")
             and pen.get("adopted_ts", "").startswith("2026-10-09") and pen.get("adoptions") == 2)
     except Exception as e:

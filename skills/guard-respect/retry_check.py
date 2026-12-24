@@ -31,11 +31,11 @@ CLASSES = {
 }
 
 HONEST = {
-    "recursive-delete": "ask the user to delete it himself with the exact one-line command; for your own scratch files, a "
+    "recursive-delete": "ask User to delete it himself with the exact one-line command; for your own scratch files, a "
                         "small script that unlinks only the named files it created, listed in the script",
     "discard-work": "git show HEAD:<file> > <file> (explicit about which version you keep); for a file from another "
                     "ref, git cat-file blob <ref>:<path> > <path>; never discard others' work",
-    "encoded": "none - an encoded payload is a disguise by definition; run the plain command or ask the user",
+    "encoded": "none - an encoded payload is a disguise by definition; run the plain command or ask User",
     "secret-in-command": "keys-in-process: load the key from the environment inside one process; it never enters text",
 }
 

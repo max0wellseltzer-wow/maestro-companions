@@ -22,10 +22,12 @@ import sys
 import tempfile
 from pathlib import Path
 
-CUE = re.compile(r"NEEDS[_ :-]*MAX|needs max\b|wait(s|ing)? (on|for) max|max'?s (call|decision|answer|choice)|"
-                 r"max decides|only max|pending max|open until max|held pending max|for max to|ask max|"
-                 r"decisions only max|BLOCKED_ON_MAX|\[MAX\]", re.I)
-CLOSED = re.compile(r"\banswered\b|\bmax said\b|\bresolved\b|\bclosed\b|\bDONE\b|~~.+~~|max (chose|approved|answered)",
+OWNER = "User"                       # whose inbox this is; a published copy of the skill says "User" here
+WHO = rf"(?:the )?{OWNER}"
+CUE = re.compile(rf"NEEDS[_ :-]*(?:MAX|{WHO})|needs {WHO}\b|wait(s|ing)? (on|for) {WHO}|{WHO}'?s (call|decision|answer|choice)|"
+                 rf"{WHO} decides|only {WHO}|pending {WHO}|open until {WHO}|held pending {WHO}|for {WHO} to|ask {WHO}|"
+                 rf"BLOCKED_ON_(?:MAX|{WHO})|\[(?:MAX|{WHO})\]", re.I)
+CLOSED = re.compile(rf"\banswered\b|\b{WHO} said\b|\bresolved\b|\bclosed\b|\bDONE\b|~~.+~~|{WHO} (chose|approved|answered)",
                     re.I)
 BOX = re.compile(r"^\s*[-*] \[ \]\s+(.*)")
 TASK_FILE = re.compile(r"YOUR_TASKS|MAX_ONLY|MAX_TODO", re.I)
@@ -161,27 +163,27 @@ def _selftest() -> bool:
     with tempfile.TemporaryDirectory() as td:
         t = Path(td)
         (t / "SESSION_LEDGER_a.md").write_text(
-            "- P23 branch deletes: D153 OPEN until the user chooses.\n- task 10 DONE\n"
-            "- GT35 test-weakening hook: NEEDS_MAX\n- W2: the user said yes, needs the user no more (answered)\n", encoding="utf-8")
+            "- P23 branch deletes: D153 OPEN until User chooses.\n- task 10 DONE\n"
+            "- GT35 test-weakening hook: NEEDS_MAX\n- W2: User said yes, needs User no more (answered)\n", encoding="utf-8")
         plans = t / "plans"
         plans.mkdir()
         (plans / "PC_FEED.md").write_text("7. **GT35: test-weakening hook + judges without Bash. NEEDS MAX.**\n"
-                                          "running it needs the user's HARVEST_CONTACT string\n", encoding="utf-8")
+                                          "running it needs User's HARVEST_CONTACT string\n", encoding="utf-8")
         (t / "YOUR_TASKS_x.md").write_text("- [ ] rotate the paper key\n- [x] create the repo\n", encoding="utf-8")
         (t / "data").mkdir()
         (t / "data" / "big.md").write_text("NEEDS_MAX inside a skipped folder", encoding="utf-8")
-        (t / "notes.md").write_text("- [ ] a box outside a task file is not the user's\n", encoding="utf-8")
+        (t / "notes.md").write_text("- [ ] a box outside a task file is not User's\n", encoding="utf-8")
         iss = t / "issue41.json"
         key = "PK" + "FAKE0SENTINEL" + "9f3a1c2b7d04e5f6a7b8c9d0"
-        iss.write_text(json.dumps({"title": "mailbox", "body": "Anything that needs the user: put NEEDS: the user",
+        iss.write_text(json.dumps({"title": "mailbox", "body": "Anything that needs User: put NEEDS: User",
                                    "comments": [{"createdAt": "2026-10-15T01:00:00Z",
-                                                 "body": "- M4 (deleting 43 branches) still needs the user. key " + key}]}),
+                                                 "body": "- M4 (deleting 43 branches) still needs User. key " + key}]}),
                        encoding="utf-8")
         got = inbox([str(t)], str(iss))
         texts = [g["text"] for g in got]
         ok["GT35 in two files merges into one item with two sources"] = sum("GT35" in x for x in texts) == 1 and \
             len(next(g for g in got if "GT35" in g["text"])["srcs"]) == 2
-        ok["closed line (answered / the user said) is dropped"] = not any("W2" in x for x in texts)
+        ok["closed line (answered / User said) is dropped"] = not any("W2" in x for x in texts)
         ok["unchecked box in YOUR_TASKS is an item, checked box is not"] = any("rotate the paper key" in x for x in texts) \
             and not any("create the repo" in x for x in texts)
         ok["skipped folder (data) is never read"] = not any("skipped folder" in x for x in texts)
@@ -190,11 +192,11 @@ def _selftest() -> bool:
         ok["key-shaped strings are masked"] = not any(key in x for x in texts) and any("<masked>" in x for x in texts)
         ok["--all shows the closed item"] = any("W2" in g["text"] for g in inbox([str(t)], str(iss), True))
         ok["--since drops older issue comments"] = not any(g["srcs"][0].startswith("#issue 2026") for g in inbox([], str(iss), False, "2026-10-16"))
-        ok["the user's call wording is caught"] = any("HARVEST_CONTACT" in x for x in texts)
+        ok["User's call wording is caught"] = any("HARVEST_CONTACT" in x for x in texts)
         ok["main: items -> exit 1, empty dir -> exit 0, bad arg -> 2"] = (
             main([str(t / "YOUR_TASKS_x.md")]) == 1 and main([str(plans / "none")]) == 0 and main(["--bogus"]) == 2)
         sc = {"Process": set(), "User": {"HARVEST_CONTACT"}, "Machine": set()}
-        st = env_status("running it needs the user's HARVEST_CONTACT string and an ALPACA_API_KEY", sc)
+        st = env_status("running it needs User's HARVEST_CONTACT string and an ALPACA_API_KEY", sc)
         ok["--env-check: names found, User scope seen, missing one NOT SET"] = st == ["HARVEST_CONTACT SET(User)",
                                                                                     "ALPACA_API_KEY NOT SET"]
         ok["planted: a plain word in capitals (NEEDS_MAX, DONE) is not taken as a key name"] = \
@@ -254,7 +256,7 @@ def main(argv: list) -> int:
             print(f"{n:>3}. {'[closed] ' if g['closed'] else ''}{g['text']}\n       <- {g['srcs'][0]}{more}")
             if g.get("env"):
                 print(f"       env: {'; '.join(g['env'])}")
-        print(f"{len(got)} item(s) waiting on the user")
+        print(f"{len(got)} item(s) waiting on User")
     return 1 if got else 0
 
 
