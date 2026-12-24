@@ -309,6 +309,15 @@ def unsavable(top: Path) -> bool:
     return False
 
 
+def rung_rose(before: str | None, rungs: dict) -> bool:
+    """News: a rung that was not there, or one at a higher level, since `before` (the key last said). A rung that went
+    away (a commit made) is no news."""
+    if before is None:
+        return True
+    was = {part[:-1]: int(part[-1]) for part in before.split(",") if part and part[-1].isdigit()}
+    return any(r["level"] > was.get(k, 0) for k, r in rungs.items())
+
+
 def words(rungs: dict, held: bool) -> str:
     head = ("[save.ladder] HELD: past a hard line, new files are refused until this is saved."
             if held else "[save.ladder] SAVE POINT: work is piling up unsaved.")
@@ -339,12 +348,17 @@ def reply(ev: dict) -> dict | None:
     marks = kit.load(top, STATE)
     mark = marks.get(sid) if isinstance(marks.get(sid), dict) else {}
     if mark.get("head") != head:
-        mark = {"head": head, "turns": 0, "held": mark.get("held", "")}
+        # what was said lives on across a commit: else the rung still standing (an unmerged branch) was said again
+        # after every commit (2026-12-18: 5 times in one session, cache_hookbytes.py --breed)
+        mark = {"head": head, "turns": 0, "held": mark.get("held", ""),
+                **{k: v for k, v in mark.items() if k.startswith("key")}, **{k: 0 for k in mark if k.startswith("said")}}
     if name == "Stop":
         mark["turns"] += 1
     rungs = measure(top, mark["turns"])
     if "merge" in rungs and freshen(top, marks):
         rungs = measure(top, mark["turns"])
+    for k in [k for k in mark if k.startswith("key")]:      # a rung that went away is forgotten: the next pile is news
+        mark[k] = ",".join(p for p in mark[k].split(",") if p[:-1] in rungs)
     hard = mode != "soft" and head != "" and any(r["level"] == 2 for r in rungs.values()) and not midway(top) and not unsavable(top)
     answer = None
     if name == "PreToolUse" and hard:
@@ -361,7 +375,7 @@ def reply(ev: dict) -> dict | None:
                               "already changed is allowed; save (the commands above), then go on. GHM_SAVE=soft turns holding off.")
     elif name in ("Stop", "UserPromptSubmit") and rungs:
         key = ",".join(f"{k}{r['level']}" for k, r in rungs.items())
-        climbed = key != mark.get("key" + name)   # each channel apart: Stop tells the owner, a prompt tells Claude
+        climbed = rung_rose(mark.get("key" + name), rungs)   # each channel apart: Stop tells the owner, a prompt Claude
         if name == "Stop" and hard and not ev.get("stop_hook_active") and mark.get("held") != head and \
                 any(rungs.get(k, {}).get("level") == 2 for k in ("commit", "push")):
             mark["held"] = head
@@ -407,6 +421,9 @@ def _selftest() -> int:
     import shutil
     import tempfile
     top, bad, born = kit.sandbox(), [], Path(tempfile.mkdtemp(prefix="ladder-unborn-"))
+    bad += ["a rung that went away was news"] * rung_rose("commit1,merge1", {"merge": {"level": 1}})
+    bad += ["a rung that climbed was no news"] * (not rung_rose("merge1", {"merge": {"level": 2}}))
+    bad += ["a new rung was no news"] * (not rung_rose("merge1", {"merge": {"level": 1}, "push": {"level": 1}}))
     kit.git(born, "init", "-q")                                   # `ghm new project`: 30 files, no commit, any entrypoint
     for i in range(30):
         (born / f"f{i}.txt").write_text("x\n", encoding="utf-8")
@@ -468,6 +485,10 @@ def _selftest() -> int:
     os.environ.pop("GHM_SAVE")
     commit("save")
     bad += ["silent after a commit on the default branch (no remote)"] * bool(stop() or prompt())
+    for i in range(9):
+        (top / f"g{i}.txt").write_text("x\n", encoding="utf-8")
+    bad += ["9 new files after a commit: not told again"] * (not (stop() and prompt()))
+    commit("save again")
     base = git(top, "rev-parse", "--abbrev-ref", "HEAD")
     kit.git(top, "checkout", "-q", "-b", "feat")
     for i in range(16):
@@ -475,6 +496,10 @@ def _selftest() -> int:
         commit(f"c{i}")
     said = stop()
     bad += ["16 commits off the default: no merge nudge"] * (not said or "merge: branch feat holds 16" not in said.get("systemMessage", ""))
+    bad += ["the prompt was not told of the merge"] * ("merge: branch feat holds 16" not in str(prompt()))
+    (top / "work.txt").write_text("saved again\n", encoding="utf-8")
+    commit("one more")
+    bad += ["one more commit, same rung: said again"] * bool(stop() or prompt())
     for i in range(16, 41):
         (top / "work.txt").write_text(f"{i}\n", encoding="utf-8")
         commit(f"c{i}")

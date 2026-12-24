@@ -55,8 +55,13 @@ def code_shape(src: str) -> str:
     return ast.dump(tree)
 
 
+def split_lines(src: str) -> list[str]:
+    """The lines as tokenize and TOML count them, ends kept: str.splitlines also cuts at a form feed, U+2028 and U+0085."""
+    return re.findall(r"[^\n]*\n|[^\n]+", src)
+
+
 def sweep_py(src: str, rx: re.Pattern[str], offset: int) -> tuple[str, int]:
-    lines = src.splitlines(keepends=True)
+    lines = split_lines(src)
     offs = [0]
     for ln in lines:
         offs.append(offs[-1] + len(ln))
@@ -83,7 +88,7 @@ def sweep_py(src: str, rx: re.Pattern[str], offset: int) -> tuple[str, int]:
 
 def sweep_comments(src: str, rx: re.Pattern[str], offset: int) -> tuple[str, int]:
     out, n = [], 0
-    for ln in src.splitlines(keepends=True):
+    for ln in split_lines(src):
         i = ln.find("#")
         if i >= 0 and ln[:i].count('"') % 2 == 0:
             new, k = shift(ln[i:], rx, offset)
@@ -151,6 +156,13 @@ def _selftest() -> bool:
     ok[".md moves wholly, .toml only in comments"] = (
         sweep_file("a.md", "D70\n", rx, 23)[0] == "D93\n"
         and sweep_file("a.toml", 'k = "D70"  # D70\n', rx, 23)[0] == 'k = "D70"  # D93\n')
+    for name, sign in (("a form feed", "\f"), ("U+2028", "\u2028"), ("U+0085", "\x85")):
+        gap = f"X = 1\n{sign}\n" if sign == "\f" else f"X = 1  # a{sign}b\n"
+        ok[f"planted: {name} above a comment does not shift where the sweep writes"] = (
+            sweep_file("sep.py", gap + 'Y = "D70"  # see D70, D71\n', rx, 23) ==
+            (gap + 'Y = "D70"  # see D93, D94\n', 2, "AST_SAME"))
+    ok["a .toml comment is swept past a U+2028 in it"] = (
+        sweep_file("a.toml", 'k = "D70"  # a\u2028D70\n', rx, 23)[0] == 'k = "D70"  # a\u2028D93\n')
     tmp = Path(tempfile.mkdtemp(prefix="renumber_refs_selftest_"))
     try:
         def g(*args: str) -> None:
