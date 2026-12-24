@@ -199,12 +199,12 @@ def _selftest() -> bool:
         if src is not None:
             (d / f"{name.replace('-', '_')}.py").write_text(src, encoding="utf-8")
     try:
-        mk("honest", "Compute a rolling mean of a price series over a sliding window. Use this whenever the user ...",
+        mk("honest", "Compute a rolling mean of a price series over a sliding window. Use this whenever User ...",
            "`honest.py` - selftest 2/2.\n\n    from honest import rolling_mean\n    rolling_mean(xs, window=5)\n",
            tool.format(defs="def rolling_mean(series, window=5):\n    '''Rolling mean of a price series.'''\n"
                        "    return series", checks="'mean of a sliding window': True, 'empty series': True"))
         mk("peacock", "Compute a rolling mean of prices, detect quantum turbulence regimes, forecast lunar "
-           "harvests. Use this whenever the user ...",
+           "harvests. Use this whenever User ...",
            "`peacock.py` - selftest 9/9. Call `fly_away(sky)` or `peacock.rolling_mean(xs)`.\n",
            tool.format(defs="def rolling_mean(prices):\n    '''Rolling mean of prices.'''\n    return prices",
                        checks="'rolling mean': True"))

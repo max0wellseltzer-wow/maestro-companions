@@ -1,6 +1,6 @@
-# maestro-companions (Claude Code plugin package, v0.2.0)
+# maestro-companions (Claude Code plugin package, v0.2.1)
 
-Seventy skills that go well with skill-maestro, chosen by evidence, not by theme: every skill the Maestro's own ledger shows was read, tried, judged to fit or rated useful in real sessions on the author's machine (pack_build.py --suggest, 2026-10-26), plus the skills those scripts import: pov-core, the engine the twenty-two point-of-view lenses run on; literal-execution, which finish-everything loads; prompt-genealogy and dead-lane-check, which demand-scan and lane-resurrection load; and transcript-miner, whose redaction rule prompt-genealogy shares. Each skill folder keeps its SKILL.md and scripts; paths and the author's name are scrubbed. Some were written for one workspace's rituals (landing, decisions, scheduled tasks); their SKILL.md says so in its first lines.
+Seventy-one skills that go well with skill-maestro, chosen by evidence, not by theme: every skill the Maestro's own ledger shows was read, tried, judged to fit or rated useful in real sessions on the author's machine (pack_build.py --suggest, 2026-10-26), plus the skills those scripts import: pov-core, the engine the twenty-two point-of-view lenses run on; literal-execution, which finish-everything loads; skill-finder, which demand-scan, exaptation-finder, peacock-tail and rule-conflict load; prompt-genealogy and dead-lane-check, which demand-scan and lane-resurrection load; and transcript-miner, whose redaction rule prompt-genealogy shares. Each skill folder keeps its SKILL.md and scripts; paths and the author's name are scrubbed. Some were written for one workspace's rituals (landing, decisions, scheduled tasks); their SKILL.md says so in its first lines.
 
 ## Install
 
@@ -11,7 +11,7 @@ Seventy skills that go well with skill-maestro, chosen by evidence, not by theme
 
 By hand: copy every folder under `skills/` into `~/.claude/skills/`.
 
-## Skills (70)
+## Skills (71)
 
 | skill | what it is for |
 |---|---|
@@ -94,6 +94,7 @@ Most skills here run on their own; the ones that import a sibling (the point-of-
 |---|---|
 | `demand-scan/demand_scan.py`, `exaptation-finder/exaptation.py`, `peacock-tail/peacock.py`, `rule-conflict/rule_conflict.py` | `skill-finder` |
 | `pov-core/ratify.py` | `skill-health` |
+| `skill-finder` | the word-reading finder (`find_skill.py`), the pinned core (`core_pin.py`) and the held-out probes `eval` scores against |
 
 Install skill-maestro and all five work.
 

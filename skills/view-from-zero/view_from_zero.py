@@ -100,11 +100,11 @@ def _selftest() -> bool:
     intro = apply("Build a cache. Then load the cache.")
     ok["planted introduction: 'a cache' then 'the cache' presupposes nothing"] = not any(
         f["thing"] == "cache" for f in intro["findings"])
-    own = apply("Restart our scheduler on the user's laptop.")
+    own = apply("Restart our scheduler on User's laptop.")
     ot = {f["thing"] for f in own["findings"]}
-    ok["planted possessives and re-verb: our scheduler, the user's laptop, restart"] = {
-        "our scheduler", "the user's laptop", "restart"} <= ot
-    ok["probe plan: 'tell the user' needs a channel"] = any(f["thing"] == "tell" for f in p["findings"])
+    ok["planted possessives and re-verb: our scheduler, User's laptop, restart"] = {
+        "our scheduler", "User's laptop", "restart"} <= ot
+    ok["probe plan: 'tell User' needs a channel"] = any(f["thing"] == "tell" for f in p["findings"])
     try:
         apply(PROBES["series"])
         ok["planted bad input (a series) is refused"] = False

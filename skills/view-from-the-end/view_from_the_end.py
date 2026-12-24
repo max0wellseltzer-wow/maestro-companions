@@ -80,15 +80,15 @@ def apply(subject, kind=None, goal=None, **opts) -> dict:
 def _selftest() -> bool:
     ok = {}
     v = apply(PROBES["plan"])
-    ok["probe plan: chain from 'tell the user the result' is steps 4-6"] = v["stats"]["chain"] == [4, 5, 6]
+    ok["probe plan: chain from 'tell User the result' is steps 4-6"] = v["stats"]["chain"] == [4, 5, 6]
     ok["probe plan: download, rebuild and run are off-chain"] = v["stats"]["off_chain"] == [1, 2, 3]
     ok["probe plan: 'forward' 'record' and 'main' are unmet preconditions"] = {"forward", "record", "main"} <= set(
         v["stats"]["unmet"])
     good = apply(["download the bars", "build the cache from the bars", "run the screener on the cache",
-                  "send the result to the user"])
+                  "send the result to User"])
     ok["planted linked plan: every step on the chain, only the screener tool is unmet"] = (
         good["stats"]["chain"] == [1, 2, 3, 4] and good["stats"]["unmet"] == ["screener"])
-    bad_order = apply(["fetch the prices", "send the report to the user", "build the report from the prices"])
+    bad_order = apply(["fetch the prices", "send the report to User", "build the report from the prices"])
     ok["planted ordering violation: report sent before it is built"] = bad_order["stats"]["order_violations"] == 1
     ok["goal option moves the end point"] = apply(PROBES["plan"], goal=2)["stats"]["chain"] == [2]
     refused = []

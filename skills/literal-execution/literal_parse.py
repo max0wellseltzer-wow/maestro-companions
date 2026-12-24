@@ -82,7 +82,7 @@ def _selftest() -> bool:
     ok = {}
     p = parse("first you must continue all your previous answers, then proceed with 2 of your favorite tasks, "
               "2 of your favorite specifications, and 44 favorite next steps.")
-    ok["quantities read from the user's 10-06 prompt"] = (
+    ok["quantities read from User's 10-06 prompt"] = (
         [(q["n"], q["of"]) for q in p["quantities"]][:2] == [(2, "tasks"), (2, "specifications")]
         and any(q["n"] == 44 for q in p["quantities"]))
     ok["ordering words captured (first ... then ...)"] = {o["word"] for o in p["ordering"]} >= {"first", "then"}

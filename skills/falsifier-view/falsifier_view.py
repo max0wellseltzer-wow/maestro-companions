@@ -91,7 +91,7 @@ def _selftest() -> bool:
     s0 = {d["form"] for d in p["findings"] if d.get("sentence") == 0 and d.get("form")}
     ok["probe: sentence 0 is universal, numeric, forecast and causal at once"] = {"universal", "numeric", "forecast", "causal"} <= s0
     ok["probe: 'next week' becomes the refuting date"] = any("'next week' passes" in d["what"] for d in p["findings"])
-    ok["probe: 'the user wants it fast' is a preference and 'Somehow ... etc.' is vague"] = (
+    ok["probe: 'User wants it fast' is a preference and 'Somehow ... etc.' is vague"] = (
         1 in p["stats"]["unfalsifiable"] and 5 in p["stats"]["unfalsifiable"])
     q = apply("If the cache is warm, the screener finishes in 4 min. The new model is better than the old one.")
     forms_q = {d.get("form") for d in q["findings"]}

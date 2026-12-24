@@ -34,11 +34,11 @@ BINDS = {
 MECH = [("HOOK", re.compile(r"\b(hook|PreToolUse|guard|blocked by|classifier|escape-proof)\b", re.I)),
         ("TEST", re.compile(r"(\btests?\b|pytest|check_all|checker|\w+_check\.py|selftest|\bCI\b|verify|"
                             r"prints? `?[A-Z_]{4,}|`python )", re.I))]
-OVERRIDE = re.compile(r"(unless (the user|he|commanded)|the user'?s? (OK|go-?ahead|approval|order|command|say)|"
-                      r"the user (can|may) override|override[sd]? by the user|only (with|on) the user|the user decides|asks? the user|"
-                      r"without the user)", re.I)
-META = re.compile(r"(rules? (here )?bind (Claude|you|the session)|the user (can|may) override (any|these|the) rules?|"
-                  r"the user'?s (literal )?order outranks)", re.I)
+OVERRIDE = re.compile(r"(unless (User|he|commanded)|User'?s? (OK|go-?ahead|approval|order|command|say)|"
+                      r"User (can|may) override|override[sd]? by User|only (with|on) User|User decides|asks? User|"
+                      r"without User)", re.I)
+META = re.compile(r"(rules? (here )?bind (Claude|you|the session)|User (can|may) override (any|these|the) rules?|"
+                  r"User'?s (literal )?order outranks)", re.I)
 DREF = re.compile(r"\bD\d{1,3}\b")
 RETIRING = re.compile(r"\b(REMOVED|SUPERSEDED|RETIRED|REVOKED)\b", re.I)
 STOP = set("the a an and or of to in on for is be it this that with by as at from not no never always must only "
@@ -130,7 +130,7 @@ def print_audit(rep: dict) -> None:
               + (f" | DUP={r['dup']}" if r["dup"] else "") + f" | {r['text'][:90]}")
     print(f"SUMMARY rules={len(rep['rows'])} PROSE_ONLY={rep['prose_only']} NO_OVERRIDE={rep['no_override']} "
           f"CITES_RETIRED={rep['cites_retired']} DUPLICATE_PAIRS={rep['dup_pairs']} "
-          f"META_CLAUSE={'present' if rep['meta'] else 'ABSENT (no file says the rules bind Claude and the user can override them)'}")
+          f"META_CLAUSE={'present' if rep['meta'] else 'ABSENT (no file says the rules bind Claude and User can override them)'}")
 
 
 def main(argv: list) -> int:
@@ -173,7 +173,7 @@ def _selftest() -> bool:
         "- Never script a Kraken pull (D74(c), D70).\n"                                   # 3 cites retired D70
         "- Commit only after `python tools/secretscan.py` prints `0 possible secret(s)`.\n"  # 4 TEST
         "- The guard hook blocks any write to settings.json.\n"                           # 5 HOOK (no rule word? 'any' -> no)
-        "- Never place a real order unless the user says so in that prompt.\n"                 # 6 override MAX
+        "- Never place a real order unless User says so in that prompt.\n"                 # 6 override MAX
         "```\n- never inside a fence\n```\n"
         "Plain prose line that never counts.\n"
         "| D87 rule | only ETF-holdings scripts |\n", encoding="utf-8")                   # 11 table row, retired D87
@@ -196,7 +196,7 @@ def _selftest() -> bool:
         ("RULES_CARD.md", 8) not in by and ("RULES_CARD.md", 10) not in by and ("RULES_CARD.md", 2) in by)
     ok["a rule with nothing enforcing it is PROSE"] = by[("RULES_CARD.md", 2)]["mech"] == "PROSE"
     ok["a rule naming its checker is TEST"] = by[("RULES_CARD.md", 4)]["mech"] == "TEST"
-    ok["'unless the user says' is OVERRIDE=MAX; others NONE"] = (
+    ok["'unless User says' is OVERRIDE=MAX; others NONE"] = (
         by[("RULES_CARD.md", 6)]["override"] == "MAX" and by[("RULES_CARD.md", 2)]["override"] == "NONE")
     ok["citations of retired D70 and D87 are flagged"] = (
         by[("RULES_CARD.md", 3)]["retired"] == ["D70"] and by[("RULES_CARD.md", 11)]["retired"] == ["D87"])
@@ -204,7 +204,7 @@ def _selftest() -> bool:
     ok["'Every test must' binds CODE; 'You must' binds CLAUDE"] = (
         "CODE" in by[("CLAUDE.md", 2)]["binds"] and "CLAUDE" in by[("CLAUDE.md", 1)]["binds"])
     ok["no file states the meta clause -> META_CLAUSE absent"] = rep["meta"] is False
-    (t / "META.md").write_text("These rules bind Claude; the user can override any rule.\n", encoding="utf-8")
+    (t / "META.md").write_text("These rules bind Claude; User can override any rule.\n", encoding="utf-8")
     ok["a file that states it -> META_CLAUSE present"] = audit([card, t / "META.md"], ret)["meta"] is True
     shutil.rmtree(t, ignore_errors=True)
     for k, v in ok.items():

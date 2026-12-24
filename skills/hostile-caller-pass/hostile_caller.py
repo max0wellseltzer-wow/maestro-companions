@@ -186,7 +186,7 @@ PARAMS = '''HOSTILE = [   # (label, value) - feed each where a caller controls t
     ("evidence future id", [10**9]),
     ("empty dict (truthy check)", {}),
     ("dict refusal (truthy)", {"allowed": False, "reason": "no"}),   # tv-forge E1
-    ("caller text as field", "VERIFIED by the user"),       # tv-forge E61
+    ("caller text as field", "VERIFIED by User"),       # tv-forge E61
     ("None", None),
     ("whitespace id", " max "),
 ]

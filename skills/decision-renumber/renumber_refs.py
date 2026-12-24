@@ -145,7 +145,7 @@ def _selftest() -> bool:
         and "D93." in new and "# see D93" in new and "f doc D92." in new)
     _, n, status = sweep_file("bad.py", 'x = 1\n"D70"\n', rx, 23)
     ok["planted: a bare non-docstring string is REFUSED (AST_CHANGED)"] = status == "AST_CHANGED" and n == 0
-    ok["append-only and the user's files are SKIPPED"] = all(
+    ok["append-only and User's files are SKIPPED"] = all(
         sweep_file(p, "D70\n", rx, 23)[2] == "SKIPPED"
         for p in ("tests.json", "shared/x.chain.jsonl", "prompts/p.md", "errata.md", "progress.txt", "a.json"))
     ok[".md moves wholly, .toml only in comments"] = (
