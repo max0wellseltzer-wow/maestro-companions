@@ -241,6 +241,9 @@ def _selftest():
 
 
 def main(argv):
+    if argv[:1] in (["-h"], ["--help"]):
+        print(__doc__)
+        return 0
     if not argv or argv[0] == "--selftest":
         return 0 if _selftest() else 1
     sep = argv.index("--") if "--" in argv else len(argv)

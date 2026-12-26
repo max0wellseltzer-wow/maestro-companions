@@ -1,10 +1,11 @@
 # maestro-companions: start here
 
-## Deck: every session works through it (Max, 2026-12-07)
-Start: `deck brief`. Look in one call: `deck x find WORDS`, `deck x outline FILE`, `deck x show FILE NAME` (before grep/ls/cat).
-Memory: `deck recall WORDS` before asking Max; `deck note KEY TEXT` for facts later sessions need.
-Progress: `deck log TEXT`. Before your last reply: `deck handoff "Done: ... Left: ... Watch: ..."`.
-No `deck` command? `python -m deck` from a deck checkout (C:\deck, or ../deck). Neither there: skip this block, do not install.
+## Deck: a tool, not a rule (Max, 2026-12-17)
+Optional: use a command when the task needs it, none is a required step (was "every session works through it", 2026-12-07).
+Look in one call: `deck x find WORDS`, `deck x outline FILE`, `deck x show FILE NAME`.
+Memory: `deck recall WORDS`; `deck note KEY TEXT` for a fact later sessions need.
+Status and handing on: `deck brief`, `deck log TEXT`, `deck handoff "Done: ... Left: ... Watch: ..."`.
+No `deck` command? `python -m deck` from a deck checkout (C:\deck, or ../deck). Neither there: go on without it, do not install.
 
 ## Skill library (Max, 2026-12-08)
 "skill library" or "/skill library" means `skill-library/` in the brain repo (max0wellseltzer-wow/brain): thousands of skills, none installed.

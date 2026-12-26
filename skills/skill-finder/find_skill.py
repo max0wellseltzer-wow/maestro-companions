@@ -112,6 +112,9 @@ def _selftest() -> bool:
 
 
 def main(argv) -> int:
+    if argv[:1] in (["-h"], ["--help"]):
+        print(__doc__)
+        return 0
     if not argv or argv[0] == "--selftest":
         return 0 if _selftest() else 1
     top = 5
@@ -120,7 +123,10 @@ def main(argv) -> int:
         top = int(argv[i + 1])
         argv = argv[:i] + argv[i + 2:]
     query = " ".join(argv)
-    res = search(load(Path.home() / ".claude" / "skills"), query, top)
+    root = Path.home() / ".claude" / "skills"
+    if not root.is_dir():    # a fresh install: only this pack's own skills are there to find
+        root = Path(__file__).resolve().parents[1]
+    res = search(load(root), query, top)
     if not res:
         print("no matching skills - try different words, or browse skills-index/INDEX.md")
         return 0
