@@ -149,13 +149,17 @@ def heavy_lock() -> Path | None:
 
 def running(pid: int) -> bool:
     """Whether a process runs. Never signals it: os.kill on Windows would end it."""
-    if os.name == "nt":
-        try:
-            listed = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True,
-                                    encoding="utf-8", errors="replace", timeout=10).stdout
-        except (OSError, subprocess.TimeoutExpired):
-            return True
-        return str(pid) in listed
+    if os.name == "nt":                                          # Windows API, no tasklist.exe: a console child flashed a window
+        import ctypes
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.OpenProcess.restype = ctypes.c_void_p
+        handle = kernel.OpenProcess(0x1000, False, pid)        # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return ctypes.get_last_error() == 5                 # ERROR_ACCESS_DENIED: it exists, another user's
+        code = ctypes.c_ulong()
+        got = kernel.GetExitCodeProcess(ctypes.c_void_p(handle), ctypes.byref(code))
+        kernel.CloseHandle(ctypes.c_void_p(handle))
+        return not got or code.value == 259                     # STILL_ACTIVE; unsure counts as running
     try:
         with open(f"/proc/{pid}/stat", encoding="utf-8") as stat:    # Linux: a zombie has ended
             if stat.read().rsplit(")", 1)[-1].split()[0] == "Z":

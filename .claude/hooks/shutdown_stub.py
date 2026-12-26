@@ -15,11 +15,16 @@ last one already knew. A handoff note fixes that, but only when somebody remembe
                OPEN / Next / Not done block of its last reply, else its last lines). The newest KEEP stay.
                At SessionEnd it also runs the end-of-session upkeep (idea #54, 2026-12-18: one sweep instead of
                separate hooks), each script found in .claude/hooks/ or this repo's loadout/checks/, side by side,
-               UPKEEP_CAP seconds each: nap.gitgc (git upkeep when RAM is free), nap.stale (cards idle 30 days),
+               UPKEEP_CAP seconds each: nap.stale (cards idle 30 days),
                sweep.project's stray_check (files outside the layout), and a handoff check (one written in a
                handoff folder since the session began?). What they say goes into the stub, so the next start sees it.
   SessionStart (startup and clear only): print the newest stub once, at most CAP bytes, then never again.
                A resumed or compacted session already has the context, so it is told nothing.
+               Then what earlier sessions left OPEN and nobody closed: each line a last reply put under OPEN is kept
+               (<git dir>/ghm-shutdown/open.json) and said at every fresh start until it is closed, SHOWS times or
+               OPEN_DAYS at most. The stub alone was shown once, and only the newest: what the session before last
+               left open, or one of two that ended together, was never said again (Deck: a handoff's Watch becomes a
+               question that rides along until someone answers it; built in 2026-12-24).
   Stop         (only with the variant shutdown.stub+ask): when files are left uncommitted and the reply that
                ends the turn says nothing on what is left (no RESULT / FILES / OPEN / Next line), send the
                session back once to say it. Once per session, never on a turn already sent back
@@ -28,6 +33,7 @@ last one already knew. A handoff note fixes that, but only when somebody remembe
 It prints nothing at the end of a session and nothing at a start with no new stub. Only --ask refuses, once.
 
     --end | --start | --ask     what Claude Code runs (install.py wires the first two, +ask the third)
+    open                        what is still open, with its id;  done ID ...  closes it
     --selftest
 """
 
@@ -52,8 +58,11 @@ KEEP = 10                   # stubs kept; older ones are deleted
 CAP = 1500                  # bytes printed at the next start
 FILES = 15                  # uncommitted files named; past this they are counted
 COMMITS = 10
-UPKEEP = (("git upkeep", "nap_gitgc.py", ["--hook"]), ("idle cards", "nap_stale.py", ["--days", "30"]),
-          ("strays", "stray_check.py", []))
+BOOK, SHOWS, OPEN_DAYS, OPEN_TOLD, OPEN_KEPT = "open.json", 6, 14, 5, 40     # told: items said at one start
+NOTHING = re.compile(r"^\W*(none|nothing|no|n/?a|-)?\W*$|^\W*(none|nothing)\b[^,;:]{0,30}$", re.I)
+LABEL = re.compile(r"^\W*(result|files|open|next|done|not done|waiting on|left|todo|still to do|falsifier)\b\W*:", re.I)
+UPKEEP = (("idle cards", "nap_stale.py", ["--days", "30"]),
+          ("strays", "stray_check.py", []), ("memory", "memory.py", ["learn"]))
 UPKEEP_CAP = 5              # seconds each; they run side by side
 HANDOFFS = ("handoffs", "docs/80-sessions/handoffs", "brain/handoffs")
 SAID_WORDS = re.compile(r"^\W*(result|files|open|next|not done|waiting on)\b", re.I)   # what +ask looks for
@@ -112,6 +121,95 @@ def open_block(lines: list[dict]) -> tuple[str, list[str]]:
                 return "what the last reply says is open", [line[:200] for line in text[at:at + 8]]
         return "the last reply ended with", [line[:200] for line in text[-3:]]
     return "", []
+
+
+def open_items(lines: list[dict]) -> list[str]:
+    """What the session's last reply lists under OPEN / Not done / Waiting on: one item a line or bullet, [] for none.
+    Next: is the first step of the same work, so it is an item only when nothing is listed."""
+    label, block = open_block(lines)
+    if not label.startswith("what the last reply says"):
+        return []
+    items, step, on = [], [], ""
+    for line in block:
+        found = LABEL.match(line)
+        if found:
+            on = found.group(1).lower()
+            line = line[found.end():]
+        elif not re.match(r"^\s*(?:[-*+\u2022]|\d+[.)])\s|^\s{2,}\S", line):
+            on = ""                                       # an unlabelled paragraph after the block is not of it
+        text = re.sub(r"^\s*(?:[-*+\u2022]|\d+[.)])\s+", "", line).strip(" *")
+        if on in ("open", "not done", "waiting on", "left", "todo", "still to do") and not NOTHING.match(text):
+            items.append(text)
+        elif on == "next" and not NOTHING.match(text):
+            step.append(text)
+    return items or step
+
+
+def same(a: str, b: str) -> bool:
+    """One item said twice: most of the shorter one's words are in the other."""
+    x, y = (set(re.findall(r"[a-z0-9_./#-]{3,}", t.lower())) for t in (a, b))
+    return bool(x and y) and len(x & y) >= 0.7 * min(len(x), len(y)) and min(len(x), len(y)) * 3 >= max(len(x), len(y))
+
+
+def book(folder: Path) -> list[dict]:
+    """The open items kept, too old and too often said ones left out."""
+    try:
+        rows = json.loads((folder / BOOK).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    fresh = time.time() - OPEN_DAYS * 86400
+    return [r for r in rows if isinstance(r, dict) and r.get("text") and r.get("at", 0) > fresh and r.get("shown", 0) < SHOWS] \
+        if isinstance(rows, list) else []
+
+
+def write_book(folder: Path, rows: list[dict]) -> None:
+    tmp = folder / f"{BOOK}.{os.getpid()}.tmp"
+    tmp.write_text(json.dumps(rows[-OPEN_KEPT:]), encoding="utf-8")
+    os.replace(tmp, folder / BOOK)
+
+
+def note_open(folder: Path, session: str, items: list[str]) -> None:
+    """Add what this session left open. An item said before is the same one: its words and date are renewed."""
+    rows = book(folder)
+    for text in items:
+        old = next((r for r in rows if same(r["text"], text)), None)
+        if old:
+            old.update(text=text[:160], at=int(time.time()), by=session)
+        else:
+            top = max((int(r["id"][1:]) for r in rows if re.fullmatch(r"o\d+", str(r.get("id")))), default=0)
+            rows.append({"id": f"o{top + 1}", "text": text[:160], "at": int(time.time()), "by": session, "shown": 0})
+    write_book(folder, rows)
+
+
+def still_open(folder: Path, but: str = "") -> str:
+    """The lines a fresh start is told: the newest OPEN_TOLD items, those of session `but` (its stub says them) left out."""
+    rows = book(folder)
+    told = [r for r in rows if r.get("by") != but][-OPEN_TOLD:]
+    if not told:
+        return ""
+    for r in told:
+        r["shown"] = r.get("shown", 0) + 1
+    write_book(folder, rows)
+    return ("Left open by earlier sessions (settled? `python .claude/hooks/shutdown_stub.py done ID`):\n"
+            + "\n".join(f"  {r['id']} ({time.strftime('%b %d', time.gmtime(r['at']))}) {r['text']}" for r in told))
+
+
+def close(words: list[str]) -> int:
+    """`done ID ...` closes items; `open` lists what is kept."""
+    folder = home()
+    folder = folder / FOLDER if folder else None
+    rows = book(folder) if folder else []
+    if words[0] == "done":
+        ids = {w.lower() for w in words[1:]}
+        gone = [r for r in rows if r["id"] in ids]
+        if not gone:
+            print("nothing closed. Usage: shutdown_stub.py done ID ...   (`shutdown_stub.py open` lists the ids)")
+            return 1
+        write_book(folder, [r for r in rows if r not in gone])
+        print("\n".join(f"closed {r['id']}: {r['text']}" for r in gone))
+        return 0
+    print("\n".join(f"{r['id']} ({time.strftime('%b %d', time.gmtime(r['at']))}) {r['text']}" for r in rows) or "nothing is open")
+    return 0
 
 
 def started(lines: list[dict]) -> str:
@@ -177,9 +275,7 @@ def upkeep(event: dict, since: float) -> list[str]:
     newest = max((f for d in HANDOFFS if (ROOT / d).is_dir() for f in (ROOT / d).rglob("*.md")),
                  key=lambda f: f.stat().st_mtime, default=None)
     if newest and newest.stat().st_mtime >= since:
-        out.append(f"  handoff: written ({newest.relative_to(ROOT).as_posix()})")
-    else:
-        out.append("  handoff: none written in this session")
+        out.append(f"  handoff: written ({newest.relative_to(ROOT).as_posix()})")      # none is no fault: a handoff is pasted
     return ["Upkeep at the end:"] + out
 
 
@@ -198,6 +294,7 @@ def end(event: dict) -> int:
         except ValueError:
             since = time.time() - 86400
         text += "\n".join(upkeep(event, since)) + "\n"
+        note_open(folder, session, open_items(transcript_lines(event.get("transcript_path") or "")))
     (folder / f"{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}_{session}.md").write_text(text, encoding="utf-8")
     for old in sorted(folder.glob("*_*.md"))[:-KEEP]:
         old.unlink(missing_ok=True)
@@ -215,20 +312,24 @@ def start(event: dict) -> int:
         return 0
     folder = home()
     stubs = sorted((folder / FOLDER).glob("*_*.md")) if folder and (folder / FOLDER).is_dir() else []
-    if not stubs:
+    if not stubs:                       # open items can outlive the stubs (a cleaned folder)
+        rest = still_open(folder / FOLDER, "") if folder else ""
+        if rest:
+            print(rest)
         return 0
-    seen = folder / FOLDER / "shown"
+    seen, said, newest = folder / FOLDER / "shown", "", stubs[-1].stem.rpartition("_")[2]
     try:
-        if seen.read_text(encoding="utf-8").strip() == stubs[-1].name:
-            return 0
+        new = seen.read_text(encoding="utf-8").strip() != stubs[-1].name
     except OSError:
-        pass
-    text = stubs[-1].read_text(encoding="utf-8", errors="replace")
-    if idle(text):                       # nothing to resume: telling a new session so is bytes and no fact (2026-12-14)
+        new = True
+    text = stubs[-1].read_text(encoding="utf-8", errors="replace") if new else ""
+    if text and not idle(text):          # an idle stub: nothing to resume, and saying so is bytes and no fact (2026-12-14)
+        said = text if len(text) <= CAP else text[:CAP] + f"\n(cut; the whole stub: {stubs[-1].as_posix()})"
+    rest = still_open(folder / FOLDER, newest if said else "")
+    if said or rest:
+        print("\n".join(part for part in (said.rstrip("\n"), rest) if part))
+    if new:
         seen.write_text(stubs[-1].name, encoding="utf-8")
-        return 0
-    print(text if len(text) <= CAP else text[:CAP] + f"\n(cut; the whole stub: {stubs[-1].as_posix()})")
-    seen.write_text(stubs[-1].name, encoding="utf-8")
     return 0
 
 
@@ -253,6 +354,70 @@ def ask(event: dict) -> int:
         "what is open. End it with an `OPEN:` line (what is left, and whose it is) and a `Next:` line (the first "
         "step), or commit the work. The next session's stub is built from those lines."}))
     return 0
+
+
+def open_selftest() -> list[str]:
+    """Four sessions in one repo: what the first left open is still said to the last, until it is closed."""
+    import contextlib
+    import io
+    problems, folder = [], home() / FOLDER
+    kept_names = {f.name for f in folder.iterdir()}
+    (folder / BOOK).unlink(missing_ok=True)
+    tick = [0]
+
+    def session(name: str, reply: str) -> None:
+        path = ROOT / "open.jsonl"
+        path.write_text(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": reply}]}}), encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            end({"session_id": name, "hook_event_name": "SessionEnd", "transcript_path": str(path)})
+        tick[0] += 1                                       # stubs are named to the second; the test runs faster
+        newest = max(folder.glob(f"*_{name}.md"), key=lambda f: f.name)
+        newest.rename(folder / f"29980101-0000{tick[0]:02d}_{name}.md")
+
+    def begin(source: str = "startup") -> str:
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            start({"source": source})
+        return out.getvalue()
+
+    session("sesone11", "RESULT: ok\nFILES: a.py\nOPEN: rotate the staging key\n- the retry test is flaky on Windows\nNext: open a PR")
+    session("sestwo22", "RESULT: typo fixed\nOPEN: none\nNext: nothing")
+    got = begin()
+    if "rotate the staging key" not in got or "retry test is flaky" not in got or "open a PR" in got:
+        problems.append(f"what the session before last left open was not said (or its Next was): {got[-400:]!r}")
+    if "rotate the staging key" not in begin() or begin("resume"):
+        problems.append("an open item was not said again at the next fresh start, or a resumed session was told")
+    session("sesthree", "OPEN: rotate the staging key before Friday")
+    if len(book(folder)) != 2 or "Friday" not in json.dumps(book(folder)):
+        problems.append(f"an item said again became a second one: {book(folder)}")
+    got = begin()
+    if got.count("rotate the staging key") != 1:
+        problems.append("the newest session's own open item was said twice, in its stub and in the list")
+    with contextlib.redirect_stdout(io.StringIO()):
+        if close(["done", book(folder)[0]["id"]]) != 0 or close(["done", "o99"]) != 1:
+            problems.append("done did not close one item, or closed one that is not there")
+    if "rotate the staging key" in begin():
+        problems.append("a closed item was said again")
+    away = [(f, f.with_suffix(".away")) for f in folder.glob("*_*.md")]
+    for f, aside in away:
+        f.rename(aside)
+    if "Windows" not in begin():
+        problems.append("an open item was not said once the stubs were gone")
+    for f, aside in away:
+        aside.rename(f)
+    for _ in range(SHOWS + 1):
+        begin()
+    if book(folder) or "Windows" in begin():
+        problems.append(f"an item nobody closes is said more than {SHOWS} times")
+    for text, want in (("All set. OPEN questions remain in the design.", []), ("OPEN: nothing on my side", []), ("OPEN: n/a", []),
+                       ("OPEN:\n1. merge PR 7\n2. ask Ann\n\nThanks for the help.", ["merge PR 7", "ask Ann"]),
+                       ("Next: run the bench", ["run the bench"])):
+        items = open_items([{"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}}])
+        if items != want:
+            problems.append(f"open items of {text!r}: {items}")
+    for f in list(folder.iterdir()):
+        if f.name not in kept_names:
+            f.unlink()
+    return problems
 
 
 def selftest() -> int:
@@ -299,7 +464,7 @@ def selftest() -> int:
             end({"session_id": "upk00001", "hook_event_name": "SessionEnd", "transcript_path": str(record)})
         took = time.time() - began
         kept = max((home() / FOLDER).glob("*_upk00001.md")).read_text(encoding="utf-8")
-        if "strays: stray: notes.txt" not in kept or "handoff: none written" not in kept:
+        if "strays: stray: notes.txt" not in kept or "handoff:" in kept:
             problems.append("the SessionEnd upkeep did not reach the stub")
         if "idle cards: did not finish" not in kept or took > UPKEEP_CAP + 4:
             problems.append(f"a hung upkeep script was not cut off ({took:.1f} s)")
@@ -337,8 +502,9 @@ def selftest() -> int:
                 problems.append("the next session was not shown the stub")
             shown = quiet.getvalue()
             start({"source": "startup"})
-            if quiet.getvalue() != shown:
+            if "half_done.py" in quiet.getvalue()[len(shown):]:
                 problems.append("the same stub was shown twice")
+        problems += open_selftest()
         for number in range(KEEP + 3):
             (home() / FOLDER / f"19990101-0000{number:02d}_old.md").write_text("old", encoding="utf-8")
         with contextlib.redirect_stdout(quiet):
@@ -381,6 +547,8 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     if "--selftest" in sys.argv:
         return selftest()
+    if sys.argv[1:2] in (["open"], ["done"]):
+        return close(sys.argv[1:])
     try:
         event = {} if sys.stdin.isatty() else json.load(sys.stdin)
     except ValueError:
