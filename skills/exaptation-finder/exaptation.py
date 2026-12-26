@@ -39,6 +39,8 @@ from find_skill import _tokens  # noqa: E402
 
 SKIP_DIRS = {"synced", "__pycache__"}
 DEFAULT_ROOT = Path.home() / ".claude" / "skills"
+if not DEFAULT_ROOT.is_dir():    # a fresh install: only this pack's own skills are there to search
+    DEFAULT_ROOT = Path(__file__).resolve().parents[1]
 
 
 def skill_dirs(root) -> list:
@@ -413,6 +415,9 @@ def _selftest() -> bool:
 
 
 def main(argv) -> int:
+    if argv[:1] in (["-h"], ["--help"]):
+        print(__doc__)
+        return 0
     if not argv or argv[0] == "--selftest":
         return 0 if _selftest() else 1
     root, top = DEFAULT_ROOT, 10
