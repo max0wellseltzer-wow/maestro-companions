@@ -66,7 +66,7 @@ def verdict(ctx: list, handoff: int = 3000, reread: int = 15000, cw: float = CW5
     now = ctx[-1]
     return True, (f"FRESH START PAYS NOW: context {now:,} tokens; a fresh session with a handoff would start near "
                   f"{fresh:,}. Every turn from here costs about {100 * (now - fresh) / max(fresh, 1):.0f}% more than "
-                  f"it would there. Write the handoff, then start a new session.")
+                  f"it would there. Ask for a handoff block and paste it into a new session.")
 
 
 def main(told: dict, env: dict) -> str | None:

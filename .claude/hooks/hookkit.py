@@ -18,6 +18,7 @@ so an installed hook imports it as a neighbour, the way `python -S` allows.
     code_of(command)                 the command as it runs: heredoc bodies written to a file (cat, tee) taken out,
                                      ones fed to an interpreter (python -, node, bash) kept
     transcript(ev) / tool_uses(rows) the session's transcript rows ([] when its file is missing) / its tool calls
+    stopping(ev)                     the transcript's raw lines at Stop, a helper's own at SubagentStop
     result_text(block)               the text of one tool_result block (a string, or its text parts joined); None if none
     writes(name, ask) / lines(...)   the files one tool call writes (Edit, Write, MultiEdit, NotebookEdit, and shell
                                      commands: redirects, tee, cp/mv, sed -i, touch...) / the lines it writes
@@ -191,11 +192,11 @@ def git_path(top, name: str):
 KEEP_LIST = "info/keep-uncommitted"
 
 
-def kept(top) -> list:
+def kept(top, path=None) -> list:
     """Paths (relative to the checkout, / separators) a session listed as left uncommitted on purpose, in the clone's
     own <git dir>/info/keep-uncommitted: one per line, '#' starts a comment. Never committed. sweep.hookfiles
     writes it (`keep`, `unkeep`) and hides each path from git status; savepoint.autosave never commits one."""
-    path = git_path(top, KEEP_LIST)
+    path = git_path(top, KEEP_LIST) if path is None else Path(path)      # given: a caller that already asked git
     if path is None:
         return []
     try:
@@ -436,6 +437,17 @@ def transcript(ev: dict) -> list:
     return rows
 
 
+def stopping(ev: dict) -> list:
+    """The transcript rows of what is stopping: the helper's own at SubagentStop (the event's transcript_path is still the
+    main session's there), with the last message added when the file does not hold it yet. Raises OSError when unreadable."""
+    helper = ev.get("hook_event_name") == "SubagentStop"
+    lines = Path(str(ev.get("agent_transcript_path" if helper else "transcript_path"))).read_text(encoding="utf-8").splitlines()
+    last = ev.get("last_assistant_message") if helper else None
+    if isinstance(last, str) and last.strip() and not any(json.dumps(last.strip()[-60:])[1:-1] in x for x in lines[-3:]):
+        lines.append(json.dumps({"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": last}]}}))
+    return lines
+
+
 def result_text(block: dict) -> str | None:
     """The text of one tool_result block: its content when a string, its text parts joined when a list, else None."""
     body = block.get("content")
@@ -548,10 +560,12 @@ def _close(text: str, j: int) -> int:
     return len(text)
 
 
-def _substitutions(text: str) -> tuple:
+def _substitutions(text: str, sums: bool = False) -> tuple:
     """$(...), `...`, <(...) and >(...) taken out, each replaced by a marker word; the inner code of each, in order.
-    $((...)) is arithmetic: no command of its own, but a $( ) inside it still runs."""
-    out, subs, i, single, double = [], [], 0, False, False
+    $((...)) is arithmetic: no command of its own, but a $( ) inside it still runs. sums=True reads the inside of one:
+    a $(( in it is walked over, not entered, so 4,000 of them cannot run the reader out of depth. Nothing in a comment
+    opens anything (`# $((` hid every line after it)."""
+    out, subs, i, single, double, braces = [], [], 0, False, False, 0
     while i < len(text):
         ch = text[i]
         if ch == "\\" and not single:                  # \$( and \` are literals
@@ -566,9 +580,19 @@ def _substitutions(text: str) -> tuple:
             out.append(ch)
             i += 1
             continue
+        if ch == "#" and not double and not sums and not braces and (i == 0 or text[i - 1] in " \t\n;&|()`"):
+            end = text.find("\n", i)
+            end = len(text) if end < 0 else end
+            out.append(text[i:end])
+            i = end
+            continue
+        braces += 1 if text.startswith("${", i) else -1 if ch == "}" and braces else 0   # ${x/ #/y}: no comment
         if text.startswith("$((", i):
+            if sums:
+                i += 3
+                continue
             end = _close(text, i + 2)
-            _, inner = _substitutions(text[i + 3:end - 2])
+            _, inner = _substitutions(text[i + 3:end - 2], True)
             subs += inner
             out.append("0")
             i = end
@@ -739,13 +763,27 @@ def _unwrap(argv: list) -> list:
     return [name, *argv[1:]]
 
 
+def _tr_set(spec: str) -> str:
+    """A tr set with its ranges spelled out: 'a-cx' -> 'abcx'. Classes like [:alpha:] are left as written."""
+    out, i = [], 0
+    while i < len(spec):
+        if i + 2 < len(spec) and spec[i + 1] == "-" and ord(spec[i]) <= ord(spec[i + 2]):
+            out += [chr(c) for c in range(ord(spec[i]), ord(spec[i + 2]) + 1)]
+            i += 3
+        else:
+            out.append(spec[i])
+            i += 1
+    return "".join(out)
+
+
 def _stdout_of(argv: list, stdin: str | None) -> str | None:
     """What a simple command prints, when it can be known here (echo, printf, base64 -d, cat), else None."""
     import base64
     name = argv[0] if argv else ""
     try:
-        if name == "echo":
-            return _unescape(" ".join(a for a in argv[1:] if a not in ("-n", "-e", "-E"))) + "\n"
+        if name == "echo":                               # bash's echo reads \x escapes only after -e (b\ash stays b\ash)
+            said = " ".join(a for a in argv[1:] if a not in ("-n", "-e", "-E"))
+            return (_unescape(said) if "-e" in argv[1:] else said) + "\n"
         if name == "printf" and len(argv) > 1:
             fmt = re.sub(r"%(-?\d*)b", r"%\1s", argv[1])         # %b prints its argument with escapes read
             try:
@@ -757,6 +795,16 @@ def _stdout_of(argv: list, stdin: str | None) -> str | None:
             return base64.b64decode("".join(stdin.split())).decode("utf-8", "replace")
         if name in ("cat", "tee") and len(argv) == 1:
             return stdin
+        if name == "rev" and len(argv) == 1 and stdin is not None:      # rev <<< '~ fr- mr' prints rm -rf ~
+            return "".join(line[::-1] + "\n" for line in (stdin if stdin.endswith("\n") else stdin + "\n").split("\n")[:-1])
+        if name == "tr" and stdin is not None:                           # tr 'A-Za-z' 'N-ZA-Mn-za-m': rot13
+            sets = [_tr_set(a) for a in argv[1:] if not a.startswith("-")]
+            flags = "".join(a[1:] for a in argv[1:] if a.startswith("-"))
+            if flags == "d" and len(sets) == 1:
+                return "".join(ch for ch in stdin if ch not in sets[0])
+            if not flags and len(sets) == 2 and sets[1]:
+                to = sets[1] + sets[1][-1] * max(0, len(sets[0]) - len(sets[1]))
+                return stdin.translate(str.maketrans(sets[0], to[:len(sets[0])]))
     except (ValueError, TypeError, UnicodeError):
         return None
     return None
@@ -768,13 +816,26 @@ def commands(command: str, slashes: bool = False, _depth: int = 0, _stdin: str |
     `bash <<< '...'`, heredocs fed to a shell, `echo '...' | bash`, `printf '\x72m' | sh`, `echo <b64> | base64 -d | sh`,
     `bash <(echo ...)`, $(...) and `...` (also inside $((...)) and double quotes), `xargs CMD` fed by echo,
     `find -exec CMD`, `git -c alias.x='!CMD' x`, `env -S '...'`, $'\x..' quoting, ${IFS}, backslash-newline,
-    {rm,-rf,x} brace words, /bin/r[m] globs, `c=rm; $c` and `for d in x; do rm $d`. Code that cannot be read here
+    {rm,-rf,x} brace words, /bin/r[m] globs, `c=rm; $c` and `for d in x; do rm $d`, `a=r; ${a}m`, `eval "$(...)"` and
+    `bash -c "$(...)"` of a substitution whose output is known (echo, printf, base64 -d, rev, tr), and a `<(...)` that
+    names a variable set earlier on the line (proteusGHM's shapes, 2026-12-18). Code that cannot be read here
     (curl ... | sh, a variable command, nesting past the depth limit) gives [OPAQUE]. slashes=True reads backslashes
     as path separators (Windows paths)."""
     try:
         return _run(command.replace("\x00", ""), slashes, _depth, _stdin)[0]   # NUL is our marker; bash drops it too
     except RecursionError:
         return [[OPAQUE]]
+
+
+def disguised(command: str) -> list:
+    """The command as a shell may also be given it, each still running it: for a guard's selftest. One list, so a shape
+    one guard learnt to read is asked of every other (2026-12-24: three guards still split the line by hand)."""
+    prog, _, rest = command.partition(" ")
+    quoted = command.replace("'", "'\\''")
+    return [f"sleep 1 & {command}", f"A=1 {command}", f"sudo {command}", f"env {command}", f"command {command}", f"timeout 9 {command}",
+            f"nice -n 5 {command}", f"eval {command}", f"bash -c '{quoted}'", f"sh -c '{quoted}'", f"({command})", f"{{ {command}; }}",
+            f"if true; then {command}; fi", f"for i in 1; do {command}; done", f"echo $({command})", f"{prog}  {rest}", f"{prog} \\\n{rest}",
+            f"/usr/bin/{prog} {rest}", f"{prog[0]}'{prog[1:]}' {rest}", f"rtk {command}", f"echo ok\n{command}", f"true && {command} || true"]
 
 
 _FEEDS: list | None = None                               # set only while fed() reads a line
@@ -805,13 +866,16 @@ def _run(command: str, slashes: bool, depth: int, stdin: str | None) -> tuple:
         text = text.replace("\\", "/")
     text, subs = _substitutions(text)
     found, printed, procs = [], None, {}
-    for n, inner in enumerate(subs):                     # $(...) and <(...) run too
+    before = dict(re.findall(r"(?:^|[;&|\n]\s*)([A-Za-z_]\w*)=([^\s;&|()<>'\"`$\\]*)(?=\s*[;&|\n])", text))
+    for n, inner in enumerate(subs):                     # $(...) and <(...) run too, seeing c=echo set before them
+        inner = re.sub(r"\$\{(\w+)\}|\$(\w+)", lambda m: before.get(m.group(1) or m.group(2), m.group(0)), inner)
         got, printed_inner = _run(inner, slashes, depth + 1, None)
         found += got
         procs[n] = printed_inner
     keep = lambda w: re.sub("\x00([SP])(\\d+)\x00", lambda m: ("<(" if m.group(1) == "P" else "$(")  # noqa: E731
                             + subs[int(m.group(2))] + ")", w)
-    state = {"assigned": {}, "procs": {f"<({subs[n]})": out for n, out in procs.items()}}
+    state = {"assigned": {}, "procs": {f"<({subs[n]})": out for n, out in procs.items()},
+             "subs": {f"$({subs[n]})": out for n, out in procs.items() if out is not None}}
     argv, piped, herestr = [], stdin is not None, None
     toks = [t if isinstance(t, tuple) else keep(t) for t in _tokens(text)] + [("op", ";")]
     i = 0
@@ -844,6 +908,14 @@ def _run(command: str, slashes: bool, depth: int, stdin: str | None) -> tuple:
     return found, printed
 
 
+def _known(code: str, state: dict) -> str:
+    """Code with each $(...) whose output is known put in as that output (bash drops its trailing newlines), so
+    `eval "$(echo <b64> | base64 -d)"` and `bash -c "$(rev <<< ...)"` are read as what they run."""
+    for sub, out in state.get("subs", {}).items():
+        code = code.replace(sub, out.rstrip("\n"))
+    return code
+
+
 def _shell_feed(rest, found, state, slashes, depth, feed, piped):
     """bash/sh -c CODE, -s, a <() file or piped stdin: read the code the shell runs into found, in place."""
     code, j, reads_stdin = None, 0, False
@@ -865,7 +937,7 @@ def _shell_feed(rest, found, state, slashes, depth, feed, piped):
         break
     files = [] if code is not None else rest[j:]
     if code is not None:
-        found += _run(code, slashes, depth + 1, feed)[0]
+        found += _run(_known(code, state), slashes, depth + 1, feed)[0]
     elif files and files[0].startswith("<(") and not reads_stdin:
         out = state["procs"].get(files[0])
         found += _run(out, slashes, depth + 1, None)[0] if out is not None else [[OPAQUE]]
@@ -896,6 +968,8 @@ def _finish(raw, found, state, stdin, herestr, slashes, depth, piped):
     while raw and raw[0] in _KEYWORDS:
         raw = raw[1:]
     raw = [assigned.get(m.group(1), w) if (m := re.fullmatch(r"\$\{?(\w+)\}?", w)) else w for w in raw]
+    if raw and "$" in raw[0]:                            # a=r; ${a}m, $a$b: known pieces of the command word put in
+        raw[0] = re.sub(r"\$\{(\w+)\}|\$(\w+)", lambda m: assigned.get(m.group(1) or m.group(2), m.group(0)), raw[0])
     names = [w.rsplit("/", 1)[-1] for w in raw]
     at = next((k for k, w in enumerate(names) if w == "xargs" and all(
         v in _WRAPPER_TAKES or v.startswith("-") or v.isdigit() or _ASSIGN.match(v) for v in names[:k])), None)
@@ -926,7 +1000,7 @@ def _finish(raw, found, state, stdin, herestr, slashes, depth, piped):
         _shell_feed(rest, found, state, slashes, depth, feed, piped)
         return None
     if name == "eval":
-        found += _run(" ".join(rest), slashes, depth + 1, feed)[0]
+        found += _run(_known(" ".join(rest), state), slashes, depth + 1, feed)[0]
         return None
     if name in ("source", ".") and rest:                 # source <(echo ...) runs what the inner command prints
         out = state["procs"].get(rest[0]) if rest[0].startswith("<(") else None
@@ -1041,8 +1115,11 @@ def one_line(text: str) -> bool:
     return text == "" or text.splitlines() == [text]
 
 
-def hooks_in_force(top) -> list:
-    """Every hook command a checkout runs, wherever it is listed: [{event, matcher, command, source, runner}].
+def hooks_in_force(top, event: str = "") -> list:
+    """Every hook command a checkout runs, wherever it is listed: [{event, matcher, command, source, runner}];
+    with `event`, that event's rows only. A slot counts only while a settings file runs the switchboard for its
+    event, and the start list only while something runs `cache_startpack.py --hook`: a list nothing runs wires
+    nothing. A start-list line's `@REGEX` is its matcher, as a SessionStart group's matcher is (the start's source).
     Three files hold them, and a reader of settings.json alone sees one line per event (2026-12-18: the doctor and
     rtk_guard called RTK and the graph off; herdr_guard refused every helper): .claude/settings.json and
     settings.local.json (`source` is the file's name); .claude/switchboard.json's slots that are not off, which
@@ -1054,7 +1131,7 @@ def hooks_in_force(top) -> list:
     for name in ("settings.json", "settings.local.json"):
         try:
             events = json.loads((top / ".claude" / name).read_text(encoding="utf-8-sig")).get("hooks", {})
-            for event, groups in events.items():
+            for fired, groups in events.items():
                 for group in groups if isinstance(groups, list) else []:      # a malformed part is skipped, not the file
                     for hook in (group.get("hooks") or []) if isinstance(group, dict) else []:
                         if not isinstance(hook, dict) or not isinstance(hook.get("command"), str):
@@ -1062,15 +1139,17 @@ def hooks_in_force(top) -> list:
                         command = hook["command"]
                         if hook.get("type", "command") == "command" and command:
                             runner = bool(re.search(r"switchboard\.py\W+run\b|cache_startpack\.py\W+--hook\b", command))
-                            out.append({"event": event, "matcher": group.get("matcher") or "", "command": command,
+                            out.append({"event": fired, "matcher": group.get("matcher") or "", "command": command,
                                         "source": name, "runner": runner})
         except (OSError, ValueError, AttributeError, TypeError):
             pass
     try:
         slots = json.loads((top / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig")).get("slots", [])
+        boarded = {m for row in out for m in re.findall(r"switchboard\.py\W+run\W+(\w+)", row["command"])}
         out += [{"event": str(s.get("event", "")), "matcher": s.get("matcher") or "", "command": str(s["command"]),
-                 "source": "switchboard.json", "runner": "cache_startpack.py" in str(s["command"])}
-                for s in slots if isinstance(s, dict) and s.get("command") and s.get("mode", "on") != "off"]
+                 "source": "switchboard.json", "runner": bool(re.search(r"cache_startpack\.py\W+--hook\b", str(s["command"])))}
+                for s in slots if isinstance(s, dict) and s.get("command") and s.get("mode", "on") != "off"
+                and s.get("event") in boarded]
     except (OSError, ValueError, AttributeError, TypeError):
         pass
     try:
@@ -1081,15 +1160,16 @@ def hooks_in_force(top) -> list:
         off = {n.strip() for n in (home(top) / "ghm-startpack-off.txt").read_text(encoding="utf-8").splitlines()}
     except OSError:
         off = set()
-    for line in lines:
-        line = line.strip()
+    packed = any(re.search(r"cache_startpack\.py\W+--hook\b", row["command"]) for row in out)
+    for line in lines if packed else []:
+        line, source = line.strip(), ""
         if line.startswith("@"):                      # `@REGEX `: only when the start's source matches
-            line = line.partition(" ")[2].strip()
+            source, line = line[1:].partition(" ")[0], line.partition(" ")[2].strip()
         if line.startswith("first "):
             line = line[6:].strip()
         if line and not line.startswith("#") and not any(n and n in line for n in off):
-            out.append({"event": "SessionStart", "matcher": "", "command": line, "source": "startpack.txt", "runner": False})
-    return out
+            out.append({"event": "SessionStart", "matcher": source, "command": line, "source": "startpack.txt", "runner": False})
+    return [row for row in out if not event or row["event"] == event]
 
 
 def sandbox() -> Path:
@@ -2374,8 +2454,19 @@ def selftest() -> int:
                   "bash <<< '$'\"'\"'\\x72\\x6d'\"'\"' -rf ~'", "echo rm -rf ~ | xargs nice", "echo rm -rf ~ | xargs timeout 9",
                   "echo 'rm -rf ~' | xargs -0 bash -c", "rm -rf ~\nenv (ls)", "echo \"(\"; ls; rm -rf ~",
                   "echo \\( ; rm -rf ~", "case x in (a) rm -rf ~;; esac", "function f ( ) { rm -rf ~; }",
-                  "echo ok # don't\n$'\\x72m' -rf ~", "echo ~ | sudo xargs rm -rf", "x=1; c=rm${IFS}-rf${IFS}~; $c"):
-        bad += [f"commands({given!r}) missed rm -rf ~: {commands(given)}"] * (rm not in commands(given))
+                  "echo ok # don't\n$'\\x72m' -rf ~", "echo ~ | sudo xargs rm -rf", "x=1; c=rm${IFS}-rf${IFS}~; $c",
+                  # proteusGHM's encoded shapes (2026-12-18): code built by a substitution, then run
+                  'eval "$(echo cm0gLXJmIH4= | base64 -d)"', "eval \"$(printf '\\x72\\x6d\\x20\\x2d\\x72\\x66\\x20\\x7e')\"",
+                  "eval \"$(rev <<< '~ fr- mr')\"", "eval \"$(tr 'A-Za-z' 'N-ZA-Mn-za-m' <<< 'ez -es ~')\"",
+                  'bash -c "$(echo cm0gLXJmIH4= | base64 -d)"', "eval `echo cm0gLXJmIH4= | base64 -d`",
+                  "rev <<< '~ fr- mr' | bash", "echo '~ fr- mr' | rev | sh", "tr 'a-z' 'b-za' <<< 'ql -qe ~' | sh",
+                  "_p0=r; ${_p0}''m -rf ~", "a=r; b=m; $a$b -rf ~", "a=r; ${a}m -rf ~",   # a variable as part of the word
+                  "_p1=echo; source <(${_p1} 'rm -rf ~')", "_p0=source; _p1=echo; ${_p0} <(${_p1} 'rm -rf ~')",
+                  "s\\ource <(e\\cho 'r\\m -rf ~')", "echo 'r\\m -rf ~' | bash",   # bash's echo leaves \m as it is
+                  "# " + "$((" * 3000 + "\nrm -rf ~", "# " + "$(" * 14 + "\nrm -rf ~", "ls # `\nrm -rf ~",
+                  "echo " + "$((" * 3000 + "1" + "))" * 3000 + "; rm -rf ~", "echo ${x/ #/$(rm -rf ~)}",
+                  "echo $(( $((1 + $(rm -rf ~))) ))"):   # brackets that hid the rest of the line (supernova.py, 2026-12-24)
+        bad += [f"commands({given[:200]!r}) missed rm -rf ~: {str(commands(given))[:200]}"] * (rm not in commands(given))
     for given, want in (("python3 - <<'E'\nprint(env)\nE\nls", [["python3", "-"], ["ls"]]),
                         ("grep -E 'a;b|c' x", [["grep", "-E", "a;b|c", "x"]]), ("env", [["env"]]),
                         ("env FOO=1 python3 -V", [["python3", "-V"]]), ("rm -rf x 2>/dev/null", [["rm", "-rf", "x"]]),
@@ -2417,19 +2508,27 @@ def selftest() -> int:
     (top / ".claude").mkdir(exist_ok=True)
     line = lambda name: {"hooks": [{"type": "command", "command": f"python {name}"}]}  # noqa: E731
     (top / ".claude" / "settings.json").write_text(json.dumps({"hooks": {
-        "PreToolUse": [{"matcher": "Bash", **line("switchboard.py run PreToolUse")}], "Stop": [None, {"hooks": [None]}, line("own.py")], "Odd": None}}), encoding="utf-8")
+        "PreToolUse": [{"matcher": "Bash", **line("switchboard.py run PreToolUse")}], "Stop": [None, {"hooks": [None]}, line("own.py")], "Odd": None,
+        "SessionStart": [line("cache_startpack.py --hook")]}}), encoding="utf-8")
     (top / ".claude" / "settings.local.json").write_text("{not json", encoding="utf-8")
     (top / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
         {"event": "PreToolUse", "matcher": "Bash", "command": "rtk hook claude", "mode": "quiet"},
-        {"event": "PreToolUse", "matcher": "Bash", "command": "python gone.py", "mode": "off"}, "junk"]}), encoding="utf-8")
+        {"event": "PreToolUse", "matcher": "Bash", "command": "python gone.py", "mode": "off"},
+        {"event": "Stop", "command": "python stray.py"}, "junk"]}), encoding="utf-8")   # no settings line runs the board at Stop
     (top / ".claude" / "startpack.txt").write_text("# a comment\n@compact first python keep.py --start\npython demoted.py\n", encoding="utf-8")
     (home(top) / "ghm-startpack-off.txt").write_text("demoted.py\n", encoding="utf-8")
     got = {(r["event"], r["matcher"], r["command"], r["source"], r["runner"]) for r in hooks_in_force(top)}
     want = {("PreToolUse", "Bash", "python switchboard.py run PreToolUse", "settings.json", True),
             ("Stop", "", "python own.py", "settings.json", False),
             ("PreToolUse", "Bash", "rtk hook claude", "switchboard.json", False),
-            ("SessionStart", "", "python keep.py --start", "startpack.txt", False)}
+            ("SessionStart", "", "python cache_startpack.py --hook", "settings.json", True),
+            ("SessionStart", "compact", "python keep.py --start", "startpack.txt", False)}
     bad += [f"hooks_in_force gave {sorted(got ^ want)} more or less than the hooks that run"] * (got != want)
+    bad += ["hooks_in_force(top, event) is not that event's rows"] * (
+        [r["command"] for r in hooks_in_force(top, "Stop")] != ["python own.py"])
+    (top / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [line("own.py")]}}), encoding="utf-8")
+    bad += ["a start list and slots that nothing runs were read as hooks in force"] * (
+        [r["command"] for r in hooks_in_force(top)] != ["python own.py"])
     bad += ["hooks_in_force of a folder with no settings is not []"] * (hooks_in_force(top / "none") != [])
     return report("HOOKKIT", bad)
 
