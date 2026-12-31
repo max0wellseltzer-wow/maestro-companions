@@ -35,8 +35,8 @@ SIZE = 300
 ASK_AFTER = 20          # tool calls: a short session has weighed little, and a question costs a turn
 ASK = ("compact.rejected: before you end, did this session weigh an approach and turn it down? Record each in one call: "
        '`python .claude/hooks/rejected.py add "<idea>" "<why not>"`. If none, end now; this is asked once a session.')
-RULE = ('[compact.rejected: when you turn an approach down after weighing it, record it in one call: '
-        '`python .claude/hooks/rejected.py add "<idea>" "<why not>"`. It comes back after a compaction or /clear.]')
+RULE = ('[compact.rejected: weighed and dropped an approach? '
+        '`python .claude/hooks/rejected.py add "<idea>" "<why not>"`. It returns after a compaction or /clear.]')
 
 
 def ledger(root: Path | None = None) -> Path:

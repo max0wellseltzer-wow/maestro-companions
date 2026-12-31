@@ -1,4 +1,4 @@
-"""Stop hook: tell the owner, once, when a fresh session (with a handoff) has become cheaper than going on.
+"""Stop hook: tell the owner, once, when a fresh session (with a handoff) may have become cheaper than going on.
 
 The rule is ski rental (rent or buy): every turn re-reads the whole context ("rent"); a fresh session costs one
 cache write of its start ("buy"). Keep going while the extra rent paid since the start, above what a fresh
@@ -6,7 +6,8 @@ session's context would pay, is below the price of one fresh start; when it reac
 more than twice the best choice in hindsight (the 2-competitive bound), and no threshold to guess.
 Replayed on this repo's real transcripts (workshop/.../22-loadout/split.py, 2026-11-25): a 144-turn lead session
 -17% at a 5-minute cache, -7% at the 1-hour cache it really used with its helpers counted (a skeptic's
-re-pricing, 2026-11-25); short sessions never told (0 of 6).
+re-pricing, 2026-11-25); short sessions never told (0 of 6). Replayed again on 7 sessions (2026-12-03, workshop/.../
+22-race.md): +0% on the one long session, +12% and +16% on two that ended soon after, so the line promises nothing.
 
 Env (settings): GHM_FRESH_HANDOFF tokens a handoff carries (default 3000), GHM_FRESH_REREAD tokens a fresh session
 spends getting going again (default 15000). The line is a systemMessage: shown to the owner, not sent to the model
@@ -63,10 +64,9 @@ def verdict(ctx: list, handoff: int = 3000, reread: int = 15000, cw: float = CW5
     rent = sum(CR * max(c - fresh, 0) for c in ctx[start:])
     if rent < buy:
         return False, ""
-    now = ctx[-1]
-    return True, (f"FRESH START PAYS NOW: context {now:,} tokens; a fresh session with a handoff would start near "
-                  f"{fresh:,}. Every turn from here costs about {100 * (now - fresh) / max(fresh, 1):.0f}% more than "
-                  f"it would there. Ask for a handoff block and paste it into a new session.")
+    return True, (f"FRESH START MAY PAY: context {ctx[-1]:,} tokens; a fresh session with a handoff would start near "
+                  f"{fresh:,}. Only with many turns still to come (replays: -7% to +16% cost): ask for a "
+                  f"handoff block and paste it into a new session.")
 
 
 def main(told: dict, env: dict) -> str | None:

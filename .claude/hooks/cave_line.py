@@ -35,18 +35,22 @@ from pathlib import Path
 CORE = ("Reply style (caveman.core, a hook of this workspace): write every reply to a person in terse fragments. "
         "Drop filler, pleasantries, hedges, restating and closing recaps. Keep every fact, number, negation, path, "
         "command, code and error string verbatim. Code, commits, files and docs: normal prose.")
-TIGHT = ("Reply style (caveman.core tight, a hook of this workspace): every reply to a person is payload only. "
+TIGHT = ("Reply style (caveman.core tight): every reply to a person is payload only. "
          "Answer what was asked, then stop: no background, no examples, no offers, no recap, each fact once. "
          "Fragments where the order stays clear; one word when one word is enough. Then cut again.\n"
          "Bad: \"Yes, that should work, though you'll want a null check first.\" Good: \"Yes. Null check first.\"\n"
          "Bad: \"The component re-renders because an inline object prop creates a new reference each render.\" "
          "Good: \"Inline object prop, new ref, re-render. `useMemo`.\"\n"
-         "Never cut: code, commands, paths, numbers, error strings, not/never/only. "
+         "Never cut: code, commands, paths, numbers, error strings, not/never/only, a doubt, anything odd in the data. "
          "The person must act or asks how: these rules stop. Numbered steps for a beginner, none skipped: where to "
          "click, the exact command and where to type it, how to check each step worked, what success looks like. "
          "Full sentences also for: a security warning, a confirm before something irreversible, a fragment with "
          "two readings. "
-         "Saved text (code, commits, files, docs): normal prose.")
+         "Saved text (code, commits, files, docs): normal prose.\n"
+         # Terse Opus broke 7 of 48 renames in silence, 0 of 48 in normal style. With this line 0 of 16, among 60 files 0 of 16.
+         # Measured word for word (arms/terse-doubt.md, BLIND.md of 2026-12-24_where-claude-breaks): change it, measure it.
+         "Renaming or removing a function: search for parts of its name; a caller may build it from pieces "
+         "(\"do_\" + word) or spell it clean-rows.")
 GLOSS = " An id, file name or coined term the reader may not know: a few plain words on first use."
 GATE = "Reply terse (caveman.gate): fragments, no filler or recap, every fact and number kept."
 SUB = ("Report style (caveman.sub): your final report goes to another model, not a person. Fragments only: "
