@@ -136,6 +136,9 @@ def _selftest():
 
 
 def main(argv):
+    if argv[:1] in (["-h"], ["--help"]):
+        print(__doc__)
+        return 0
     if not argv or argv[0] == "--selftest":
         return 0 if _selftest() else 1
     code_lines = int(argv[argv.index("--code-lines") + 1]) if "--code-lines" in argv else None

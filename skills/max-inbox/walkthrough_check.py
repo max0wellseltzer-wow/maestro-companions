@@ -76,6 +76,9 @@ def check(text: str) -> list:
 
 
 def main(argv: list) -> int:
+    if argv[:1] in (["-h"], ["--help"]):
+        print(__doc__)
+        return 0
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
     if argv[:1] == ["--selftest"]:
