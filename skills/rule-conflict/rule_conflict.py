@@ -274,6 +274,9 @@ def _selftest() -> bool:
 
 
 def main(argv) -> int:
+    if argv[:1] in (["-h"], ["--help"]):
+        print(__doc__)
+        return 0
     if not argv or argv[0] == "--selftest":
         return 0 if _selftest() else 1
     opts = {"--top": 30, "--dup": 0.8, "--jac": 0.12, "--shared": 4, "--common": 0.15}
