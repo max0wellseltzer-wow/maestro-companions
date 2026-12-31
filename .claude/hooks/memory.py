@@ -15,7 +15,8 @@ Installed by memory.base as .claude/hooks/memory.py. Standard library only. It i
                                                    +helpful -harmful of U uses (below)
                 python .claude/hooks/memory.py prune [--uses N] [--last N]   a report, never a deletion: the notes
                                                    used in N or more sessions whose harmful >= helpful; exit 1 if any
-                python .claude/hooks/memory.py sweep        exit 1: a stale note, a broken link, an edited note
+                python .claude/hooks/memory.py sweep        exit 1: a stale note, a broken link, an edited note,
+                                                   two live notes that replace the same one
                 python .claude/hooks/memory.py prove [PATH ...] [--all] [--trust]   run the proofs that are due (named notes
                                                    and --all: whatever their age); exit 1 if a note is WRONG. A proof
                                                    that came with the repo (another clone wrote it) is printed, and
@@ -121,8 +122,6 @@ def fields(path: Path) -> dict[str, str]:
 def notes(only: str = "") -> list[dict]:
     out = []
     for name, folder in types().items():
-        if only and name != only:
-            continue
         for path in sorted((ROOT / folder).rglob("*.md")) if (ROOT / folder).is_dir() else []:
             if path.name.lower() == "readme.md":
                 continue
@@ -139,6 +138,7 @@ def notes(only: str = "") -> list[dict]:
     for note in out:
         note["replaced"] = note["path"] in replaced
         note["stale"] = bool(note["stale_after"]) and note["stale_after"][:10] < today and not note["replaced"]
+    out = [note for note in out if not only or note["type"] == only]      # last: a note of another type can replace one
     return sorted(out, key=lambda note: note["date"], reverse=True)
 
 
@@ -452,6 +452,12 @@ def sweep() -> int:
     problems = [f"stale since {note['stale_after'][:10]}: {note['path']}" for note in found if note["stale"]]
     problems += [f"replaces a missing note: {note['path']}" for note in found
                  if note["replaces"] and note["replaces"] not in paths]
+    heirs: dict[str, list[str]] = {}
+    for note in found:
+        if note["replaces"] and not note["replaced"]:
+            heirs.setdefault(note["replaces"], []).append(note["path"])
+    problems += [f"{len(live)} live notes replace the same one, join them or replace all but one: {', '.join(live)}"
+                 for live in heirs.values() if len(live) > 1]
     problems += [f"edited or deleted, must be replaced instead: {path}" for path in edited()]
     print("\n".join(problems) if problems else f"MEMORY OK ({len(found)} notes)")
     return 1 if problems else 0
@@ -489,7 +495,7 @@ def start(event: dict | None = None) -> int:
     found = [note for note in notes() if not note["replaced"]]
     full = os.environ.get("GHM_START") == "full"       # the bench's other arm: the start as it was before task 7
     cap, per_type, body_chars = (2_000, 3, 400) if full else (CAP, PER_TYPE, BODY)
-    out = ["MEMORY: learned something that outlives this session? `python .claude/hooks/memory.py add <type> \"<title>\" "
+    out = ["MEMORY: a lasting lesson? `python .claude/hooks/memory.py add <type> \"<title>\" "
            "--body ...` (types: " + ", ".join(types()) + "; --replaces, never edit" + ("; --when cmd:RE|file:GLOB|prompt:RE says it then" if cue_file() else "") + "). `list` all, `search <words>` a path."]
     if full:
         found = [note for note in found if note["asked"]] + [note for note in found if not note["asked"]]
@@ -935,6 +941,14 @@ def selftest() -> int:
                         problems.append(f"a note with {cut!r} in its {field} was written, and could forge a head field")
         if sorted((ROOT / "memory/working").iterdir()) != before:
             problems.append("a refused note was still written")
+        for name, old in (("fork1", "a"), ("fork2", "a"), ("heir", "fork2")):       # two notes replace a; then fork2 is replaced
+            (ROOT / f"memory/working/{name}.md").write_text(f"---\ntype: working\nreplaces: memory/working/{old}.md\n---\n# {name}\n", encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                code = sweep()
+            if (code, "fork1.md" in said.getvalue() and "fork2.md" in said.getvalue()) != ((1, True) if name == "fork2" else (0, False)):
+                problems.append(f"sweep after {name}: two live notes replacing one must be named, and one heir must not: {said.getvalue().strip()}")
+        for name in ("fork1", "fork2", "heir"):
+            (ROOT / f"memory/working/{name}.md").unlink()
         seen_file().unlink(missing_ok=True)
         with contextlib.redirect_stdout(io.StringIO()):
             if start({"session_id": "s9"}) != 0:
@@ -975,6 +989,12 @@ def selftest() -> int:
             problems.append("list <type> did not show only that type")
         if "First fact" in cli("list").stdout:
             problems.append("list showed a replaced note without --all")
+        third = cli("add", "facts", "Third fact", "--body", "b").stdout.strip()
+        heir = cli("add", "working", "Its heir", "--body", "b", "--replaces", third).stdout.strip()
+        if "Third fact" in cli("list", "facts").stdout or "Second fact" not in cli("list", "facts").stdout:
+            problems.append("list <type> showed a note that a note of another type replaced")
+        for path in (third, heir):
+            (ROOT / path).unlink()
         if [n["title"] for n in search_notes(["second", "fact"])] != ["Second fact"]:
             problems.append("a search did not find the note holding its words")
         if (ROOT / MISSES).exists():

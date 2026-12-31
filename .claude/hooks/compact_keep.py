@@ -289,10 +289,11 @@ def boundary_sizes(rows: list[dict], cut: dict) -> tuple[int | None, int | None]
         pre = None
         for row in reversed(rows):
             usage = (row.get("message") or {}).get("usage") if isinstance(row.get("message"), dict) else None
-            if row.get("type") == "assistant" and isinstance(usage, dict):
+            if row.get("type") == "assistant" and not row.get("isSidechain") and isinstance(usage, dict):
                 pre = sum(int(usage.get(k) or 0) for k in ("input_tokens", "cache_read_input_tokens",
-                                                            "cache_creation_input_tokens", "output_tokens"))
-                break
+                                                            "cache_creation_input_tokens", "output_tokens")) or None
+                if pre:                                # an API error is logged with a usage of zeros: look further back
+                    break
     return pre, post if isinstance(post, int) else None
 
 
