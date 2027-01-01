@@ -420,14 +420,6 @@ def note_edits(state: dict, sid: str, agent: str, paths: list) -> None:
     row["files"] = dict(list(row["files"].items())[-60:])
 
 
-def written(path: str, at: float) -> bool:
-    """Whether a file noted as edited at `at` was: another guard may have refused the call, and then nobody holds it."""
-    try:
-        return os.path.getmtime(path) >= at - 2
-    except OSError:
-        return False
-
-
 def context_size(ev: dict) -> int:
     """Tokens the session's last request carried, from the tail of its transcript."""
     try:
@@ -480,7 +472,6 @@ def reply(ev: dict) -> dict | None:
             calls = ev.get("tool_calls") if isinstance(ev.get("tool_calls"), list) else []
             done = [str(c.get("tool_use_id") or c.get("id") or "") for c in calls if isinstance(c, dict)]
             learn(state, [use for use in done if use in state["calls"]])
-            row["files"] = {path: (at, by) for path, (at, by) in row["files"].items() if by != agent or written(path, at)}
         else:                                               # a prompt or an end of turn: no call of its own is still running
             done = [use for use, call in state["calls"].items() if call["sid"] == sid and call["agent"] == agent]
             if name == "SubagentStop":
@@ -799,14 +790,6 @@ def selftest() -> int:
         want("the grade", typed("score")[1], "EARNS ITS PLACE: 3")
         age(lambda s: s["score"].update(kinds={}))
         want("nothing collided", typed("score")[1], "IDLE")
-        edit("cccc", "zebra.py")
-        # an edit another guard refused holds nothing; one that was made does
-        edit("cccc", "never.py")
-        edit("cccc", "made.py")
-        (repo / "made.py").write_text("x", encoding="utf-8")
-        fire("cccc", "PostToolBatch", use="u")
-        want("an edit that never happened", edit("aaaa", "never.py"), "")
-        want("one that did", edit("aaaa", "made.py"), "session cccc")
         edit("cccc", "zebra.py")
         # a dead process, a torn file, a stale lock and a held one
         dead = kit.subprocess.Popen([sys.executable, "-c", ""])
