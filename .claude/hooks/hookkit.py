@@ -339,6 +339,16 @@ def person_row(row: dict) -> bool:
     return bool(from_person(str(body or "")).strip(SPACE))
 
 
+def said_by_person(rows: list) -> str:
+    """Every word the person typed in this session."""
+    out = []
+    for row in filter(person_row, rows):
+        body = row["message"].get("content")
+        out.append(from_person(body if isinstance(body, str) else "\n".join(
+            str(b.get("text") or "") for b in body or [] if isinstance(b, dict))))
+    return "\n".join(out)
+
+
 def prompt(ev: dict) -> str:
     """The part of the event's prompt a person wrote. A prompt that is not text (a list, a number: nothing a harness
     sends) is no prompt: "" here and in the native twin, which used to answer each of those its own way (round 7)."""
